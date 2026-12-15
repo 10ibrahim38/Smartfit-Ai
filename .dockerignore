@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/out
+**/__pycache__
+**/*.db
+**/.pytest_cache
+apps/api/static/widget.js
+apps/api/static/dashboard
+.git
+.github
+*.md
+!README.md
