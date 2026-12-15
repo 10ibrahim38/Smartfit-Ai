@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+.pytest_cache/
+node_modules/
+dist/
+.next/
+out/
+.env
+apps/api/static/widget.js
+apps/api/static/dashboard/
+vite.config.ts.timestamp-*
