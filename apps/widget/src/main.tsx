@@ -1,0 +1,34 @@
+/**
+ * SmartFit storefront widget — WG-01 (loader), WG-02 (18+ gate and consent), WG-03 (fit profile).
+ * Embedded with: <script async src="https://<service>/widget.js" data-key="pk_test_…"></script>
+ */
+import { render } from "preact";
+import { createApi } from "./api";
+import { CSS } from "./styles";
+import { Widget } from "./Widget";
+
+function boot(script: HTMLScriptElement | null) {
+  const key = script?.dataset.key ?? "";
+  const base = script?.src ? new URL(script.src).origin : location.origin;
+  const api = createApi(base, key);
+
+  // DT3: the button is only rendered when the key is valid and this page's origin is allow-listed.
+  api.config().then((cfg) => {
+    const slot = document.querySelector<HTMLElement>("[data-smartfit-button]");
+    const host = document.createElement("div");
+    host.setAttribute("data-smartfit", "");
+    (slot ?? document.body).appendChild(host);
+    const root = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    root.appendChild(style);
+    const mount = document.createElement("div");
+    mount.className = "sf";
+    root.appendChild(mount);
+    render(<Widget api={api} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot} />, mount);
+  }).catch((err) => {
+    console.warn("[SmartFit] widget not loaded:", err?.message ?? err);
+  });
+}
+
+boot(document.currentScript as HTMLScriptElement | null);

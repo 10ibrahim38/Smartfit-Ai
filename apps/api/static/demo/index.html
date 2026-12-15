@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linen Relaxed Shirt · Noor &amp; Thread (SmartFit demo store)</title>
+<style>
+  :root { --ink:#1b1a18; --muted:#6b665f; --line:#e4e0d9; --bg:#faf8f4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--ink); background:var(--bg); }
+  .banner { background:#1b1a18; color:#f3efe7; font:13px/1.4 system-ui, sans-serif; padding:8px 16px; text-align:center; }
+  .banner code { background:#333; padding:1px 6px; border-radius:4px; }
+  header { display:flex; justify-content:center; padding:18px 16px; border-bottom:1px solid var(--line); letter-spacing:.3em; font-size:15px; }
+  main { max-width:1040px; margin:0 auto; padding:28px 16px 60px; display:grid; grid-template-columns:1fr; gap:28px; }
+  @media (min-width: 820px) { main { grid-template-columns:1.1fr 1fr; gap:48px; } }
+  .photo { background:#ebe7e0; border-radius:4px; aspect-ratio:4/5; display:flex; align-items:center; justify-content:center; }
+  h1 { font-weight:400; font-size:34px; margin:4px 0 8px; }
+  .price { font:600 17px system-ui, sans-serif; margin-bottom:20px; }
+  .label { font:600 13px system-ui, sans-serif; margin:18px 0 8px; display:flex; justify-content:space-between; align-items:center; }
+  .sizes { display:flex; gap:8px; flex-wrap:wrap; }
+  .sizes button { width:52px; height:42px; border:1px solid var(--line); background:#fff; font:500 14px system-ui, sans-serif; border-radius:4px; cursor:pointer; }
+  .add { margin-top:22px; width:100%; padding:16px; background:var(--ink); color:#fff; border:0; font:600 15px system-ui, sans-serif; letter-spacing:.04em; cursor:pointer; border-radius:4px; }
+  .desc { font:15px/1.6 system-ui, sans-serif; color:var(--muted); margin-top:22px; }
+  .err { font:14px system-ui, sans-serif; background:#fdecea; color:#7a1c16; padding:10px 12px; border-radius:6px; margin-top:14px; display:none; }
+</style>
+</head>
+<body>
+<div class="banner">SmartFit demo store — a sample product page that embeds the widget with <code>&lt;script src="/widget.js" data-key="…"&gt;</code></div>
+<header>NOOR &amp; THREAD</header>
+<main>
+  <div class="photo" aria-hidden="true">
+    <svg width="58%" viewBox="0 0 200 220" fill="none" stroke="#9b958c" stroke-width="3" stroke-linejoin="round">
+      <path d="M70 20 L40 32 L8 78 L34 96 L48 76 L48 206 L152 206 L152 76 L166 96 L192 78 L160 32 L130 20 Q100 44 70 20 Z" fill="#fbfaf7"/>
+      <path d="M70 20 Q100 52 130 20"/><path d="M100 40 L100 206" stroke-dasharray="2 10"/>
+    </svg>
+  </div>
+  <section>
+    <div style="font:13px system-ui, sans-serif;color:var(--muted)">Women · Shirts</div>
+    <h1>Linen Relaxed Shirt</h1>
+    <div class="price">PKR 6,490</div>
+    <div class="label"><span>Size</span><span data-smartfit-button></span></div>
+    <div class="sizes"><button>XS</button><button>S</button><button>M</button><button>L</button><button>XL</button></div>
+    <button class="add">ADD TO CART</button>
+    <div class="err" id="err"></div>
+    <p class="desc">Breathable washed linen with a relaxed fit and dropped shoulders. Not sure about your size? Use <b>Try It On</b> to save your fit profile.</p>
+  </section>
+</main>
+<script>
+  // The publishable key comes from ?key=… so one demo page works for any store created in the dashboard.
+  (function () {
+    var key = new URLSearchParams(location.search).get("key") || "";
+    var err = document.getElementById("err");
+    if (!key) { err.style.display = "block"; err.textContent = "Add ?key=pk_test_… to this page's address (copy a key from the dashboard's API keys page)."; }
+    var s = document.createElement("script");
+    s.async = true; s.src = "/widget.js"; s.setAttribute("data-key", key);
+    document.body.appendChild(s);
+  })();
+</script>
+</body>
+</html>

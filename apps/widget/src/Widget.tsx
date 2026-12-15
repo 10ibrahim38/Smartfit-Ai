@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Api } from "./api";
+import { ApiError } from "./api";
+import { ftInToCm, heightError, HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
+
+type Step = "age" | "under18" | "consent" | "profile" | "done";
+type Props = { api: Api; storeName: string; policyVersion: string; floating: boolean };
+
+const AGES = ["18-24", "25-34", "35-44", "45-54", "55+"];
+const GENDERS: [string, string][] = [["FEMALE", "Female"], ["MALE", "Male"], ["PREFER_NOT_TO_SAY", "Prefer not to say"]];
+const FITS: [string, string][] = [["SLIM", "Slim"], ["REGULAR", "Regular"], ["LOOSE", "Loose"]];
+
+export function Widget({ api, storeName, policyVersion, floating }: Props) {
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<Step>("age");
+  const [token, setToken] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+
+  const start = () => { setStep("age"); setToken(null); setSessionId(null); setOpen(true); };
+  const close = () => { setOpen(false); setNotice(null); };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  // TID13: under-18 shoppers see an exit message and the widget closes; nothing is sent or stored.
+  useEffect(() => {
+    if (step !== "under18") return;
+    const t = setTimeout(close, 4000);
+    return () => clearTimeout(t);
+  }, [step]);
+
+  return (
+    <>
+      <div class={floating ? "floating" : ""}>
+        <button class="launch" onClick={start} aria-haspopup="dialog"><span class="dot" />Try It On</button>
+      </div>
+      {open && (
+        <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
+          <div class="sheet" role="dialog" aria-modal="true" aria-label="SmartFit">
+            <div class="grab" />
+            <div class="top">
+              <div class="brand"><span class="dot" />SmartFit <small>for {storeName}</small></div>
+              <button class="x" onClick={close} aria-label="Close">×</button>
+            </div>
+            {step === "age" && <AgeGate notice={notice} onAdult={() => { setNotice(null); setStep("consent"); }} onMinor={() => setStep("under18")} />}
+            {step === "under18" && <Under18 onClose={close} />}
+            {step === "consent" && (
+              <Consent onAccept={async () => {
+                const res = await api.consent(policyVersion);
+                setToken(res.consent_token);
+                setStep("profile");
+              }} />
+            )}
+            {step === "profile" && token && (
+              <Profile api={api} token={token}
+                onSaved={(id) => { setSessionId(id); setStep("done"); }}
+                onConsentLost={(msg) => { setToken(null); setNotice(msg); setStep("age"); }} />
+            )}
+            {step === "done" && <Done sessionId={sessionId} onClose={close} />}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function AgeGate({ onAdult, onMinor, notice }: { onAdult: () => void; onMinor: () => void; notice: string | null }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  return (
+    <div>
+      {notice && <div class="alert" role="alert">{notice}</div>}
+      <span class="badge">🛡 Adults only · 18+</span>
+      <h2>Before we find your fit</h2>
+      <p>SmartFit uses your body measurements to suggest your size. To protect young people, it can only be used by shoppers aged 18 or over.</p>
+      <button ref={first} class="btn primary" onClick={onAdult}>I’m 18 or older</button>
+      <button class="btn secondary" onClick={onMinor}>I’m under 18</button>
+      <div class="note">📏<span>Shopping for a child? Kids’ sizing without photos is coming soon. We never take photos of children.</span></div>
+    </div>
+  );
+}
+
+function Under18({ onClose }: { onClose: () => void }) {
+  return (
+    <div role="status">
+      <h2>SmartFit is for adults only</h2>
+      <p>Sorry, you need to be 18 or over to use SmartFit. Nothing has been saved. You can keep shopping and use the store’s size chart.</p>
+      <button class="btn secondary" onClick={onClose}>Back to the product</button>
+    </div>
+  );
+}
+
+function Consent({ onAccept }: { onAccept: () => Promise<void> }) {
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const opts: [string, string, boolean][] = [
+    ["Scan with camera", "Guided, about 30 seconds. Video never leaves your phone.", false],
+    ["Upload a photo", "Full-body, front-facing photo from your gallery.", false],
+    ["No photo", "Use height, weight and fit preference only.", true],
+    ["Sizing for my child", "Kids’ wear by age, height and weight. No photos.", false],
+  ];
+  return (
+    <div>
+      <div class="step">Step 1 of 2</div>
+      <h2>How should we size you?</h2>
+      <p>In this release SmartFit sizes you from your height, weight and fit preference.</p>
+      {opts.map(([title, sub, on]) => (
+        <div class={`opt ${on ? "on" : "off"}`} aria-disabled={!on}>
+          <span class="radio" /><div><b>{title}</b><span>{sub}</span></div>{!on && <span class="tag">Coming soon</span>}
+        </div>
+      ))}
+      <label class="check">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed((e.target as HTMLInputElement).checked)} />
+        <span>I agree to temporary processing of my measurements.
+          <small>Stored only for this session and not linked to your name. No face recognition.</small></span>
+      </label>
+      {error && <div class="alert" role="alert">{error}</div>}
+      <button class="btn primary" disabled={!agreed || busy} onClick={async () => {
+        setBusy(true); setError(null);
+        try { await onAccept(); } catch (e) { setError(e instanceof ApiError ? e.message : "Could not reach SmartFit. Please try again."); setBusy(false); }
+      }}>{busy ? "Saving…" : "Continue"}</button>
+    </div>
+  );
+}
+
+function Chips({ items, value, onPick }: { items: [string, string][]; value: string; onPick: (v: string) => void }) {
+  return (
+    <div class="chips" role="radiogroup">
+      {items.map(([v, label]) => (
+        <button type="button" role="radio" aria-checked={value === v} class={`chip ${value === v ? "on" : ""}`} onClick={() => onPick(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+const num = (s: string) => (s.trim() === "" ? null : Number(s));
+
+function Profile({ api, token, onSaved, onConsentLost }: {
+  api: Api; token: string; onSaved: (id: string) => void; onConsentLost: (msg: string) => void;
+}) {
+  const [metric, setMetric] = useState(true);
+  const [cm, setCm] = useState(""); const [ft, setFt] = useState(""); const [inch, setInch] = useState("");
+  const [kg, setKg] = useState(""); const [lb, setLb] = useState("");
+  const [age, setAge] = useState(""); const [gender, setGender] = useState(""); const [fit, setFit] = useState("REGULAR");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const heightCm = metric ? num(cm) : (num(ft) === null && num(inch) === null ? null : ftInToCm(num(ft) ?? 0, num(inch) ?? 0));
+  const weightKg = metric ? num(kg) : (num(lb) === null ? null : lbToKg(num(lb)!));
+  const errs = {
+    height: heightError(heightCm),
+    weight: weightError(weightKg),
+    age: age ? null : "Choose your age range.",
+    gender: gender ? null : "Choose a body type.",
+  };
+  const valid = !errs.height && !errs.weight && !errs.age && !errs.gender;
+
+  async function submit(e: Event) {
+    e.preventDefault();
+    setTried(true); setError(null);
+    if (!valid) return; // TID17: invalid values never reach the API
+    setBusy(true);
+    try {
+      const res = await api.session({
+        consent_token: token,
+        height_cm: toApi(heightCm!, HEIGHT_CM.min, HEIGHT_CM.max),
+        weight_kg: toApi(weightKg!, WEIGHT_KG.min, WEIGHT_KG.max),
+        age_bracket: age, gender, fit_preference: fit,
+      });
+      onSaved(res.session_id);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 409)) {
+        onConsentLost("Your consent has expired. Please start again from the 18+ check."); // TID18
+      } else {
+        setError(err instanceof ApiError ? err.message : "Could not reach SmartFit. Please try again.");
+        setBusy(false);
+      }
+    }
+  }
+
+  const field = (v: string, set: (s: string) => void, unit: string, label: string, bad: boolean) => (
+    <div class={`inp ${bad ? "bad" : ""}`}>
+      <input inputMode="decimal" aria-label={label} value={v} onInput={(e) => set((e.target as HTMLInputElement).value.replace(/[^0-9.]/g, ""))} />
+      <em>{unit}</em>
+    </div>
+  );
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <div class="step">Step 2 of 2</div>
+      <h2>A little about you</h2>
+      <p>Used only to estimate your size.</p>
+      <div class="seg" role="group" aria-label="Units">
+        <button type="button" class={metric ? "on" : ""} onClick={() => setMetric(true)}>cm · kg</button>
+        <button type="button" class={!metric ? "on" : ""} onClick={() => setMetric(false)}>ft-in · lb</button>
+      </div>
+      <label class="f">Height</label>
+      <div class="row">
+        {metric ? field(cm, setCm, "cm", "Height in centimetres", tried && !!errs.height)
+          : <>{field(ft, setFt, "ft", "Height feet", tried && !!errs.height)}{field(inch, setInch, "in", "Height inches", tried && !!errs.height)}</>}
+      </div>
+      {tried && errs.height && <div class="err">{errs.height}</div>}
+      <label class="f">Weight</label>
+      <div class="row">
+        {metric ? field(kg, setKg, "kg", "Weight in kilograms", tried && !!errs.weight) : field(lb, setLb, "lb", "Weight in pounds", tried && !!errs.weight)}
+      </div>
+      {tried && errs.weight && <div class="err">{errs.weight}</div>}
+      <label class="f">Age range</label>
+      <Chips items={AGES.map((a) => [a, a.replace("-", "–")])} value={age} onPick={setAge} />
+      {tried && errs.age && <div class="err">{errs.age}</div>}
+      <label class="f">Body type</label>
+      <Chips items={GENDERS} value={gender} onPick={setGender} />
+      {tried && errs.gender && <div class="err">{errs.gender}</div>}
+      <label class="f">How do you like your clothes to fit?</label>
+      <Chips items={FITS} value={fit} onPick={setFit} />
+      {error && <div class="alert" role="alert">{error}</div>}
+      <button class="btn primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save my fit profile"}</button>
+      <div class="note">🔒<span>Stored only for this session. Nothing is linked to your name.</span></div>
+    </form>
+  );
+}
+
+function Done({ sessionId, onClose }: { sessionId: string | null; onClose: () => void }) {
+  return (
+    <div role="status">
+      <div class="ok">✓</div>
+      <h2>Your fit profile is saved</h2>
+      <p>Thanks! Your size recommendation for this item will appear here once body-measurement sizing goes live.</p>
+      {sessionId && <div class="mono">Session {sessionId.slice(0, 8)}</div>}
+      <button class="btn primary" onClick={onClose}>Back to the product</button>
+    </div>
+  );
+}
