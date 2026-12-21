@@ -27,6 +27,9 @@ export function createApi(base: string, key: string, lang: () => string = () => 
     session: (profile: Record<string, unknown>) => call<{ session_id: string }>("sessions", profile),
     recommend: (body: { consent_token: string; session_id: string; chart_id?: string }) =>
       call<Recommendation>("recommendation", body),
+    /** WG-06: the shopper's latest measurements in this visit, matched against this page's chart. */
+    recommendAgain: (body: { consent_token: string; session_id: string; chart_id?: string }) =>
+      call<Recommendation>("recommendation/again", body),
     /** BM-01: the photos are sent once, measured in memory on the server and never stored. */
     recommendFromPhotos: (body: { consent_token: string; session_id: string; chart_id?: string },
       photos: { front: Blob; side?: Blob }) => {
