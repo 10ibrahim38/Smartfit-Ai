@@ -56,4 +56,27 @@ label.f { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
 .alert { background:#fdecea; color:#7a1c16; border-radius:10px; padding:10px 12px; font-size:13px; margin:8px 0; }
 .ok { width:48px; height:48px; border-radius:50%; background:var(--okbg); color:var(--ok); display:flex; align-items:center; justify-content:center; font-size:24px; margin-top:8px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; color:var(--muted); }
+
+.spin { width:32px; height:32px; border-radius:50%; border:3px solid var(--soft); border-top-color:var(--ink); animation:sfspin .8s linear infinite; margin:8px 0 14px; }
+@keyframes sfspin { to { transform:rotate(360deg); } }
+.result { display:flex; gap:14px; align-items:flex-start; border:1px solid var(--line); border-radius:16px; padding:14px; margin:6px 0 16px; }
+.size { flex:none; width:84px; height:84px; border-radius:12px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center;
+  font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; font-size:40px; }
+.why { min-width:0; }
+.why b { display:block; font-size:16px; margin-bottom:6px; }
+.why p { font-size:13px; margin:8px 0 0; }
+.why .alt { color:var(--muted); }
+.pills { display:flex; flex-wrap:wrap; gap:6px; }
+.pill { font-size:12px; font-weight:600; padding:4px 9px; border-radius:999px; background:var(--soft); color:#3b3833; }
+.pill.high { background:var(--okbg); color:#174d33; }
+.pill.medium { background:#fdf3dc; color:#6b4a00; }
+.pill.low { background:#fdecea; color:#7a1c16; }
+.mhead { font-size:14px; font-weight:600; margin:16px 0 8px; }
+.tiles { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+@media (max-width: 360px) { .tiles { grid-template-columns:repeat(2, 1fr); } }
+.tile { background:var(--soft); border-radius:10px; padding:10px; min-width:0; }
+.tile span { display:block; font-size:12px; color:var(--muted); }
+.tile b { display:block; font-size:18px; margin-top:4px; }
+.tile em { font-style:normal; font-size:12px; color:var(--muted); }
+.small { font-size:12px; color:var(--muted); margin:10px 0 0; }
 `;
