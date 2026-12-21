@@ -3,10 +3,12 @@
  * Merchant authentication (AM-01). Firebase Authentication issues the ID token; FastAPI verifies it on every call.
  * The Firebase web settings are read at runtime from /v1/public-config, so one build works in every environment.
  * AUTH_MODE=dev (local tests only) swaps Firebase for a fake token the API accepts in dev mode.
+ * Password reset (AM-05) uses Firebase's own secure, single-use email link; the API never sees passwords.
  */
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
-  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut,
+  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword,
+  signOut as fbSignOut,
   type Auth,
 } from "firebase/auth";
 
@@ -60,6 +62,24 @@ export async function createAccount(email: string, password: string) {
   await createUserWithEmailAndPassword(a, email, password);
 }
 
+/**
+ * AM-05: emails a single-use password reset link (Firebase; it expires after 1 hour).
+ * After the new password is saved, Firebase's page offers a "Continue" button back to our sign-in page.
+ * Returns false in local test mode, where no email is sent.
+ */
+export async function resetPassword(email: string): Promise<boolean> {
+  const a = await firebaseAuth();
+  if (!a) return false;
+  try {
+    await sendPasswordResetEmail(a, email, { url: `${window.location.origin}/signin/?reset=done` });
+  } catch (err) {
+    // The return link only works on domains listed in Firebase's Authorized domains; send the email without it otherwise.
+    if ((err as { code?: string })?.code !== "auth/unauthorized-continue-uri") throw err;
+    await sendPasswordResetEmail(a, email);
+  }
+  return true;
+}
+
 export async function signOut() {
   const a = await firebaseAuth();
   if (!a) { localStorage.removeItem(DEV_KEY); return; }
@@ -77,6 +97,7 @@ export function authMessage(err: unknown): string {
     "auth/email-already-in-use": "An account with this email already exists. Sign in instead.",
     "auth/weak-password": "Password must be at least 6 characters.",
     "auth/missing-password": "Enter your password.",
+    "auth/missing-email": "Enter your business email.",
     "auth/too-many-requests": "Too many attempts. Please wait a minute and try again.",
     "auth/network-request-failed": "Network error. Check your connection and try again.",
   };
