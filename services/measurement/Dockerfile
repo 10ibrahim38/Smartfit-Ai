@@ -1,7 +1,7 @@
 # SmartFit AI measurement service (internal; called only by the API gateway)
 FROM python:3.12-slim
-# libgomp1: LightGBM (OpenMP). libgl1 + libglib2.0-0: OpenCV, used by MediaPipe for BM-01 photo measuring.
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libgl1 libglib2.0-0 \
+# libgomp1: LightGBM (OpenMP). libgl1 + libglib2.0-0: OpenCV; libegl1 + libgles2: MediaPipe's pose engine (BM-01).
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libgl1 libglib2.0-0 libegl1 libgles2 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY requirements.txt .
