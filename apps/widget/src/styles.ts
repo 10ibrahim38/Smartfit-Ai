@@ -79,4 +79,41 @@ label.f { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
 .tile b { display:block; font-size:18px; margin-top:4px; }
 .tile em { font-style:normal; font-size:12px; color:var(--muted); }
 .small { font-size:12px; color:var(--muted); margin:10px 0 0; }
+/* WG-04: mode choice (PID2) and the guided camera scan (PID4) */
+button.opt { width:100%; background:#fff; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+.tips { margin:0 0 12px; padding-left:18px; font-size:14px; color:#3b3833; }
+.tips li { margin:3px 0; }
+.linkbtn { display:block; margin:14px auto 0; border:0; background:none; color:var(--muted); font:500 14px inherit; font-family:inherit; text-decoration:underline; cursor:pointer; }
+.shot { display:block; width:100%; max-height:52vh; object-fit:contain; background:var(--soft); border-radius:14px; margin:4px 0 10px; }
+.live { position:fixed; inset:0; z-index:2147483002; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; }
+.cam { position:relative; width:100%; height:100%; background:#000; overflow:hidden; color:#fff; }
+@media (min-width: 640px) { .cam { width:min(480px, 100%); height:min(860px, 96vh); border-radius:24px; } }
+.cam video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.cam video.mirror { transform:scaleX(-1); }
+.ctop { position:absolute; top:14px; left:14px; right:14px; display:flex; align-items:center; justify-content:space-between; z-index:2; }
+.cbtn { width:44px; height:44px; border-radius:50%; border:0; background:rgba(40,40,40,.6); color:#fff; font-size:18px; cursor:pointer; }
+.cpill { display:inline-flex; align-items:center; gap:8px; background:rgba(40,40,40,.6); padding:9px 14px; border-radius:999px; font-size:14px; font-weight:500; }
+.cpill i { width:8px; height:8px; border-radius:50%; background:#ff4d4d; }
+.bubble { position:absolute; top:72px; left:50%; transform:translateX(-50%); z-index:2; background:#fff; color:var(--ink); padding:10px 16px;
+  border-radius:999px; font-size:15px; font-weight:600; box-shadow:0 4px 18px rgba(0,0,0,.25); max-width:88%; text-align:center; display:flex; gap:8px; align-items:center; }
+.bubble .tick { width:22px; height:22px; flex:none; border-radius:50%; background:#1f5c43; color:#fff; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+.frame { position:absolute; top:120px; bottom:190px; left:12%; right:12%; border:2px solid rgba(255,255,255,.55); border-radius:18px; pointer-events:none;
+  -webkit-mask: linear-gradient(#000 0 0) top/100% 40px no-repeat, linear-gradient(#000 0 0) bottom/100% 40px no-repeat; mask: linear-gradient(#000 0 0) top/100% 40px no-repeat, linear-gradient(#000 0 0) bottom/100% 40px no-repeat; }
+.count { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:96px; height:96px; border-radius:50%; border:3px solid #fff;
+  display:flex; align-items:center; justify-content:center; font:400 54px/1 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; text-shadow:0 2px 8px rgba(0,0,0,.4); }
+.cbottom { position:absolute; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.85) 30%); z-index:2; }
+.checks { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.checks span { background:rgba(60,60,60,.75); color:#cfcac2; padding:7px 12px; border-radius:999px; font-size:13px; font-weight:500; }
+.checks span.on { color:#fff; }
+.controls { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; }
+.up { justify-self:start; display:flex; flex-direction:column; align-items:center; gap:4px; border:0; background:none; color:#fff; font:500 13px inherit; font-family:inherit; cursor:pointer; }
+.up span { width:48px; height:48px; border-radius:12px; background:rgba(60,60,60,.85); display:flex; align-items:center; justify-content:center; font-size:20px; }
+.shutter { width:72px; height:72px; border-radius:50%; border:5px solid rgba(255,255,255,.45); background:#fff; background-clip:padding-box; cursor:pointer; }
+.shutter:disabled { opacity:.45; cursor:not-allowed; }
+.viewpick { justify-self:end; text-align:center; }
+.viewpick small { display:block; font-size:12px; color:#cfcac2; margin-top:4px; }
+.vseg { display:inline-flex; background:rgba(60,60,60,.85); border-radius:999px; padding:3px; }
+.vseg button { border:0; background:none; color:#fff; padding:7px 12px; border-radius:999px; font:600 13px/1 inherit; font-family:inherit; cursor:pointer; }
+.vseg button.on { background:#fff; color:var(--ink); }
+.lock { text-align:center; font-size:12px; color:#cfcac2; margin:12px 0 0; }
 `;

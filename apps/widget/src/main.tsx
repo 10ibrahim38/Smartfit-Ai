@@ -1,5 +1,5 @@
 /**
- * SmartFit storefront widget — WG-01 (loader), WG-02 (18+ gate and consent), WG-03 (fit profile).
+ * SmartFit storefront widget — WG-01 (loader), WG-02 (18+ gate and consent), WG-03 (fit profile), WG-04 (camera scan).
  * Embedded with: <script async src="https://<service>/widget.js" data-key="pk_test_…"></script>
  */
 import { render } from "preact";
@@ -26,7 +26,7 @@ function boot(script: HTMLScriptElement | null) {
     mount.className = "sf";
     root.appendChild(mount);
     // Optional data-chart="<size chart id>" picks the chart for this product page (BM-02).
-    render(<Widget api={api} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
+    render(<Widget api={api} base={base} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
       chartId={script?.dataset.chart || undefined} />, mount);
   }).catch((err) => {
     console.warn("[SmartFit] widget not loaded:", err?.message ?? err);

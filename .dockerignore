@@ -12,3 +12,6 @@ apps/api/static/dashboard
 .github
 *.md
 !README.md
+apps/api/static/widget-camera.js
+apps/api/static/vendor
+apps/widget/.cache

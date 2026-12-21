@@ -121,6 +121,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/health && break; sleep 2; done
           curl -fsS http://localhost:8080/health
           curl -fsS -o /dev/null http://localhost:8080/widget.js
+          curl -fsS -o /dev/null http://localhost:8080/widget-camera.js
+          curl -fsS -o /dev/null http://localhost:8080/vendor/mediapipe/1.5.0/pose_landmarker_lite.task
           curl -fsS -o /dev/null http://localhost:8080/signin/
           curl -fsS -o /dev/null http://localhost:8080/dashboard/keys/
           curl -fsS -o /dev/null http://localhost:8080/demo/
