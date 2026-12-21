@@ -18,6 +18,7 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence
 
+from . import i18n
 from .models import FabricStretch, FitPreference, SizeChartRow
 
 DIMS = ("chest", "waist", "hip", "shoulder")
@@ -39,6 +40,8 @@ class Match:
     reason: str
     alternative: Optional[str]
     alternative_note: Optional[str]
+    reason_ur: str = ""  # WG-05: the same sentences in Urdu
+    alternative_note_ur: Optional[str] = None
 
 
 def _phi(z: float) -> float:
@@ -95,22 +98,27 @@ def match_size(measurements: Dict[str, float], errors_cm: Dict[str, float], rows
     level = "High" if confidence >= HIGH else "Medium" if confidence >= MEDIUM else "Low"
 
     row = rows[best]
-    reason = _reason(measurements, dims, main, row, allow, fit, below_chart, above_chart)
+    reason, reason_ur = _reason(measurements, dims, main, row, allow, fit, below_chart, above_chart)
 
-    alternative = alternative_note = None
+    alternative = alternative_note = alternative_note_ur = None
     ranked = sorted(range(len(rows)), key=lambda i: scores[i], reverse=True)
     if len(ranked) > 1 and scores[ranked[1]] / sum(scores) >= 0.2:
         alt = ranked[1]
         alternative = rows[alt].label
         alternative_note = (f"You’re close to {alternative} too — choose it for a roomier fit." if alt > best
                             else f"You’re close to {alternative} too — choose it for a closer fit.")
-    return Match(row.label, confidence, level, reason, alternative, alternative_note)
+        alternative_note_ur = i18n.alternative_ur(alternative, roomier=alt > best)
+    return Match(row.label, confidence, level, reason, alternative, alternative_note, reason_ur, alternative_note_ur)
 
 
 def _reason(m: Dict[str, float], dims: List[str], main: str, row: SizeChartRow, allow: float, fit: FitPreference,
-            below_chart: bool, above_chart: bool) -> str:
+            below_chart: bool, above_chart: bool) -> tuple[str, str]:
+    """The reason in English and in Urdu (WG-05)."""
     size = row.label
     lo, hi = _range(row, main)
+    kind = ("below_chart" if below_chart else "above_chart" if above_chart else "inside" if lo <= m[main] <= hi
+            else "just_below" if m[main] < lo else "just_above")
+    ur = [i18n.reason_main_ur(kind, main, _fmt(m[main]), size, _fmt(lo), _fmt(hi))]
     if below_chart:
         parts = [f"Your estimated {main} ({_fmt(m[main])} cm) is below this brand’s smallest size, {size} "
                  f"({_fmt(lo)}–{_fmt(hi)} cm), so {size} is the closest it offers."]
@@ -138,7 +146,9 @@ def _reason(m: Dict[str, float], dims: List[str], main: str, row: SizeChartRow, 
         feel = "snug" if m[worst] > d_hi else "loose"
         parts.append(f"Your {worst} ({_fmt(m[worst])} cm) is outside {size}’s range ({_fmt(d_lo)}–{_fmt(d_hi)} cm), "
                      f"so it may feel {feel} there.")
+        ur.append(i18n.reason_other_ur(worst, _fmt(m[worst]), size, _fmt(d_lo), _fmt(d_hi), feel))
 
     if fit != FitPreference.REGULAR:
         parts.append(f"We allowed for your {FIT_WORDS[fit]} fit preference.")
-    return " ".join(parts)
+        ur.append(i18n.reason_fit_ur(fit.value))
+    return " ".join(parts), " ".join(ur)
