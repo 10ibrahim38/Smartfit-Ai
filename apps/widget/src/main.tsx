@@ -25,7 +25,9 @@ function boot(script: HTMLScriptElement | null) {
     const mount = document.createElement("div");
     mount.className = "sf";
     root.appendChild(mount);
-    render(<Widget api={api} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot} />, mount);
+    // Optional data-chart="<size chart id>" picks the chart for this product page (BM-02).
+    render(<Widget api={api} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
+      chartId={script?.dataset.chart || undefined} />, mount);
   }).catch((err) => {
     console.warn("[SmartFit] widget not loaded:", err?.message ?? err);
   });

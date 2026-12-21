@@ -26,6 +26,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://smartfit:smartfit@db:5432/smartfit
       AUTH_MODE: dev
+      MEASUREMENT_URL: http://measurement:8080
       FIREBASE_PROJECT_ID: ""
       FIREBASE_API_KEY: ""
       FIREBASE_AUTH_DOMAIN: ""

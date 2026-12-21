@@ -187,6 +187,33 @@ class SizeChartOut(BaseModel):
     updated_at: datetime
 
 
+class RecommendationIn(BaseModel):
+    consent_token: str = Field(min_length=1, max_length=64)
+    session_id: uuid.UUID
+    chart_id: Optional[uuid.UUID] = None  # from the embed snippet's data-chart; default: the store's first adult chart
+
+
+class MeasurementsOut(BaseModel):
+    chest_cm: float
+    waist_cm: float
+    hip_cm: float
+    shoulder_cm: float
+
+
+class RecommendationOut(BaseModel):
+    size: Optional[str]  # None when the store has no usable size chart: show the measurements only
+    confidence: Optional[int]  # 1-99
+    confidence_level: Optional[str]  # High / Medium / Low
+    reason: str
+    alternative_size: Optional[str] = None
+    alternative_note: Optional[str] = None
+    fit_preference: FitPreference
+    chart_name: Optional[str]
+    measurements: MeasurementsOut
+    typical_error_cm: int  # "estimates are accurate to about ±N cm"
+    method: str
+
+
 class PublicConfig(BaseModel):
     firebase: dict
     policy_version: str
