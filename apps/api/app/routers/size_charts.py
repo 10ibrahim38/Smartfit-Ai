@@ -1,4 +1,5 @@
-"""Size chart API for the merchant dashboard — story PC-03 (PID11 Size Chart Editor)."""
+"""Size chart API for the merchant dashboard — story PC-03 (PID11 Size Chart Editor).
+AM-06: the owner and the store's merchandisers can all use it."""
 import uuid
 from datetime import datetime, timezone
 from typing import List
@@ -7,11 +8,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from ..auth import FirebaseUser, current_user
 from ..db import get_session
-from ..models import Merchant, SizeChart, SizeChartRow, Store
+from ..models import SizeChart, SizeChartRow, Store
 from ..schemas import SizeChartIn, SizeChartOut, SizeChartRowOut
 from ..sizecharts import ChartError, validate_and_convert
-from .merchant import current_merchant, owned_store
+from .team import chart_store
 
 router = APIRouter(prefix="/v1/stores/{store_id}/size-charts", tags=["size charts"])
 
@@ -45,17 +47,17 @@ def name_taken(db: Session, store: Store, name: str, except_id: uuid.UUID | None
 
 
 @router.get("", response_model=List[SizeChartOut])
-def list_charts(store_id: uuid.UUID, merchant: Merchant = Depends(current_merchant),
+def list_charts(store_id: uuid.UUID, user: FirebaseUser = Depends(current_user),
                 db: Session = Depends(get_session)):
-    store = owned_store(store_id, merchant, db)
+    store = chart_store(store_id, user, db)
     charts = db.exec(select(SizeChart).where(SizeChart.store_id == store.id).order_by(col(SizeChart.created_at))).all()
     return [chart_out(db, c) for c in charts]
 
 
 @router.post("", response_model=SizeChartOut, status_code=201)
-def create_chart(store_id: uuid.UUID, body: SizeChartIn, merchant: Merchant = Depends(current_merchant),
+def create_chart(store_id: uuid.UUID, body: SizeChartIn, user: FirebaseUser = Depends(current_user),
                  db: Session = Depends(get_session)):
-    store = owned_store(store_id, merchant, db)
+    store = chart_store(store_id, user, db)
     ease_cm, rows = checked(body)
     if name_taken(db, store, body.name):
         raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE)
@@ -74,17 +76,17 @@ def create_chart(store_id: uuid.UUID, body: SizeChartIn, merchant: Merchant = De
 
 
 @router.get("/{chart_id}", response_model=SizeChartOut)
-def get_chart(store_id: uuid.UUID, chart_id: uuid.UUID, merchant: Merchant = Depends(current_merchant),
+def get_chart(store_id: uuid.UUID, chart_id: uuid.UUID, user: FirebaseUser = Depends(current_user),
               db: Session = Depends(get_session)):
-    store = owned_store(store_id, merchant, db)
+    store = chart_store(store_id, user, db)
     return chart_out(db, owned_chart(db, store, chart_id))
 
 
 @router.put("/{chart_id}", response_model=SizeChartOut)
 def update_chart(store_id: uuid.UUID, chart_id: uuid.UUID, body: SizeChartIn,
-                 merchant: Merchant = Depends(current_merchant), db: Session = Depends(get_session)):
+                 user: FirebaseUser = Depends(current_user), db: Session = Depends(get_session)):
     """Replaces the chart's settings and all of its rows."""
-    store = owned_store(store_id, merchant, db)
+    store = chart_store(store_id, user, db)
     chart = owned_chart(db, store, chart_id)
     ease_cm, rows = checked(body)
     if name_taken(db, store, body.name, except_id=chart.id):
@@ -107,9 +109,9 @@ def update_chart(store_id: uuid.UUID, chart_id: uuid.UUID, body: SizeChartIn,
 
 
 @router.delete("/{chart_id}", status_code=204)
-def delete_chart(store_id: uuid.UUID, chart_id: uuid.UUID, merchant: Merchant = Depends(current_merchant),
+def delete_chart(store_id: uuid.UUID, chart_id: uuid.UUID, user: FirebaseUser = Depends(current_user),
                  db: Session = Depends(get_session)):
-    store = owned_store(store_id, merchant, db)
+    store = chart_store(store_id, user, db)
     chart = owned_chart(db, store, chart_id)
     for row in db.exec(select(SizeChartRow).where(SizeChartRow.chart_id == chart.id)).all():
         db.delete(row)

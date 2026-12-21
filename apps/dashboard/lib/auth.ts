@@ -6,8 +6,8 @@
  */
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
-  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut as fbSignOut,
-  type Auth,
+  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification, signInWithEmailAndPassword,
+  signOut as fbSignOut, type Auth,
 } from "firebase/auth";
 
 export type PublicConfig = { firebase: Record<string, string>; policy_version: string; auth_mode: string };
@@ -58,6 +58,21 @@ export async function createAccount(email: string, password: string) {
   const a = await firebaseAuth();
   if (!a) { await signIn(email, password); return; }
   await createUserWithEmailAndPassword(a, email, password);
+}
+
+/** AM-06: invites are accepted only by a verified email. Dev mode counts every email as verified. */
+export async function emailVerified(): Promise<boolean> {
+  const a = await firebaseAuth();
+  if (!a) return true;
+  if (!a.currentUser) return false;
+  await a.currentUser.reload();
+  if (a.currentUser.emailVerified) await a.currentUser.getIdToken(true); // the next API call sees the new state
+  return a.currentUser.emailVerified;
+}
+
+export async function sendVerification(continueUrl: string) {
+  const a = await firebaseAuth();
+  if (a?.currentUser) await sendEmailVerification(a.currentUser, { url: continueUrl });
 }
 
 export async function signOut() {

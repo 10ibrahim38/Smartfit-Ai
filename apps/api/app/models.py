@@ -196,3 +196,34 @@ class RateLimitCounter(SQLModel, table=True):
     bucket: str = Field(primary_key=True, max_length=120)
     window_start: datetime = Field(primary_key=True)
     count: int = 0
+
+
+# ---------------------------------------------------------------- Sprint 2: AM-06 store staff
+class StaffRole(str, Enum):
+    MERCHANDISER = "MERCHANDISER"  # edits size charts; cannot see keys, domains, quota or the team
+
+
+class StoreMember(SQLModel, table=True):
+    """A staff account that joined a store through an invite. The owner is Store.merchant_id, not a row here.
+    One account belongs to at most one store (firebase_uid is unique)."""
+    __tablename__ = "store_members"
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    store_id: uuid.UUID = Field(foreign_key="stores.id", index=True)
+    firebase_uid: str = Field(index=True, unique=True, max_length=128)
+    email: str = Field(max_length=254)
+    role: StaffRole = StaffRole.MERCHANDISER
+    added_at: datetime = Field(default_factory=now)
+
+
+class StoreInvite(SQLModel, table=True):
+    """A one-time invite link. Only the SHA-256 of the token is stored; the link is shown to the owner once."""
+    __tablename__ = "store_invites"
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    store_id: uuid.UUID = Field(foreign_key="stores.id", index=True)
+    email: str = Field(max_length=254)  # lower case; only an account with this email can accept
+    role: StaffRole = StaffRole.MERCHANDISER
+    token_hash: str = Field(index=True, unique=True, max_length=64)
+    created_at: datetime = Field(default_factory=now)
+    expires_at: datetime
+    accepted_at: Optional[datetime] = None
+    cancelled_at: Optional[datetime] = None

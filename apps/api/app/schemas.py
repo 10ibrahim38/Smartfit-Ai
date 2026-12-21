@@ -15,6 +15,7 @@ from .models import (
     KeyType,
     MeasureUnit,
     PlatformType,
+    StaffRole,
     StoreStatus,
 )
 
@@ -232,3 +233,55 @@ class PublicConfig(BaseModel):
 
 class Paged(BaseModel):
     items: List[dict]
+
+
+# ---------------------------------------------------------------- AM-06 store staff
+class MeOut(BaseModel):
+    """Who is signed in to the dashboard: the store owner or a merchandiser."""
+    email: str
+    role: str  # "OWNER" or "MERCHANDISER"
+    business_name: str
+    store: Optional[StoreOut]
+
+
+class InviteIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def looks_like_email(cls, v: str) -> str:
+        v = v.strip().lower()
+        local, _, domain = v.partition("@")
+        if not local or "." not in domain or " " in v or domain.startswith(".") or domain.endswith("."):
+            raise ValueError("Enter a valid email address")
+        return v
+
+
+class InviteOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: StaffRole
+    created_at: datetime
+    expires_at: datetime
+    status: str  # "pending" or "expired"
+
+
+class InviteCreated(InviteOut):
+    invite_url: str  # shown once; only a hash of its token is stored
+
+
+class InvitePreview(BaseModel):
+    store_name: str
+    email: str
+    status: str  # "pending", "expired", "used" or "cancelled"
+
+
+class AcceptIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class MemberOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: StaffRole
+    added_at: datetime
