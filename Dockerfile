@@ -1,6 +1,6 @@
 # SmartFit AI — one Cloud Run service: FastAPI API + merchant dashboard (static) + widget.js + demo store.
 
-# 1) Storefront widget (Preact) -> apps/api/static/widget.js
+# 1) Storefront widget (Preact) -> apps/api/static/widget.js, widget-camera.js and vendor/mediapipe (WG-04)
 FROM node:22-slim AS widget
 WORKDIR /src/apps/widget
 COPY apps/widget/package.json apps/widget/package-lock.json ./
@@ -25,6 +25,8 @@ COPY apps/api/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY apps/api/ ./
 COPY --from=widget /src/apps/api/static/widget.js ./static/widget.js
+COPY --from=widget /src/apps/api/static/widget-camera.js ./static/widget-camera.js
+COPY --from=widget /src/apps/api/static/vendor ./static/vendor
 COPY --from=dashboard /src/apps/dashboard/out ./static/dashboard
 RUN chmod +x start.sh && useradd --create-home app && chown -R app /app
 USER app

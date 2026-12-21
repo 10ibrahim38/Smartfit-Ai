@@ -1,23 +1,29 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Api, Recommendation } from "./api";
 import { ApiError } from "./api";
+import { Scan, type Photos } from "./Scan";
 import { ftInToCm, heightError, HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
 
-type Step = "age" | "under18" | "consent" | "profile" | "result";
-type Props = { api: Api; storeName: string; policyVersion: string; floating: boolean; chartId?: string };
+type Step = "age" | "under18" | "consent" | "profile" | "scan" | "result";
+type Mode = "camera" | "upload" | "none"; // how the shopper chose to be measured (PID2)
+type Props = { api: Api; base: string; storeName: string; policyVersion: string; floating: boolean; chartId?: string };
 
 const AGES = ["18-24", "25-34", "35-44", "45-54", "55+"];
 const GENDERS: [string, string][] = [["FEMALE", "Female"], ["MALE", "Male"], ["PREFER_NOT_TO_SAY", "Prefer not to say"]];
 const FITS: [string, string][] = [["SLIM", "Slim"], ["REGULAR", "Regular"], ["LOOSE", "Loose"]];
 
-export function Widget({ api, storeName, policyVersion, floating, chartId }: Props) {
+export function Widget({ api, base, storeName, policyVersion, floating, chartId }: Props) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("age");
   const [token, setToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("camera");
+  const [photos, setPhotos] = useState<Photos | null>(null); // WG-04: kept in memory only; BM-01 will measure from them
 
-  const start = () => { setStep("age"); setToken(null); setSessionId(null); setOpen(true); };
+  const start = () => { setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setOpen(true); };
+  const total = mode === "none" ? 3 : 4; // the scan is an extra step
+  const lost = (msg: string) => { setToken(null); setNotice(msg); setStep("age"); };
   const close = () => { setOpen(false); setNotice(null); };
 
   useEffect(() => {
@@ -50,20 +56,25 @@ export function Widget({ api, storeName, policyVersion, floating, chartId }: Pro
             {step === "age" && <AgeGate notice={notice} onAdult={() => { setNotice(null); setStep("consent"); }} onMinor={() => setStep("under18")} />}
             {step === "under18" && <Under18 onClose={close} />}
             {step === "consent" && (
-              <Consent onAccept={async () => {
+              <Consent mode={mode} onMode={setMode} onAccept={async () => {
                 const res = await api.consent(policyVersion);
                 setToken(res.consent_token);
                 setStep("profile");
               }} />
             )}
             {step === "profile" && token && (
-              <Profile api={api} token={token}
-                onSaved={(id) => { setSessionId(id); setStep("result"); }}
-                onConsentLost={(msg) => { setToken(null); setNotice(msg); setStep("age"); }} />
+              <Profile api={api} token={token} step={`Step 2 of ${total}`}
+                onSaved={(id) => { setSessionId(id); setStep(mode === "none" ? "result" : "scan"); }}
+                onConsentLost={lost} />
+            )}
+            {step === "scan" && mode !== "none" && (
+              <Scan base={base} mode={mode} step={`Step 3 of ${total}`}
+                onDone={(p) => { setPhotos(p); setStep("result"); }}
+                onSkip={() => { setMode("none"); setStep("result"); }} />
             )}
             {step === "result" && token && sessionId && (
-              <Result api={api} token={token} sessionId={sessionId} chartId={chartId} onClose={close} onRestart={start}
-                onConsentLost={(msg) => { setToken(null); setNotice(msg); setStep("age"); }} />
+              <Result api={api} token={token} sessionId={sessionId} chartId={chartId} step={`Step ${total} of ${total}`}
+                photoTaken={!!photos} onClose={close} onRestart={start} onConsentLost={lost} />
             )}
           </div>
         </div>
@@ -98,30 +109,37 @@ function Under18({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Consent({ onAccept }: { onAccept: () => Promise<void> }) {
+function Consent({ mode, onMode, onAccept }: { mode: Mode; onMode: (m: Mode) => void; onAccept: () => Promise<void> }) {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const opts: [string, string, boolean][] = [
-    ["Scan with camera", "Guided, about 30 seconds. Video never leaves your phone.", false],
-    ["Upload a photo", "Full-body, front-facing photo from your gallery.", false],
-    ["No photo", "Use height, weight and fit preference only.", true],
-    ["Sizing for my child", "Kids’ wear by age, height and weight. No photos.", false],
+  const opts: [Mode | null, string, string][] = [
+    ["camera", "Scan with camera", "Guided, about 30 seconds. Video never leaves your device."],
+    ["upload", "Upload a photo", "Full-body, front-facing photo from your gallery."],
+    ["none", "No photo", "Use height, weight and fit preference only."],
+    [null, "Sizing for my child", "Kids’ wear by age, height and weight. No photos."],
   ];
+  const photo = mode !== "none";
   return (
     <div>
-      <div class="step">Step 1 of 3</div>
+      <div class="step">Step 1 of {photo ? 4 : 3}</div>
       <h2>How should we size you?</h2>
-      <p>In this release SmartFit sizes you from your height, weight and fit preference.</p>
-      {opts.map(([title, sub, on]) => (
-        <div class={`opt ${on ? "on" : "off"}`} aria-disabled={!on}>
-          <span class="radio" /><div><b>{title}</b><span>{sub}</span></div>{!on && <span class="tag">Coming soon</span>}
-        </div>
-      ))}
+      <p>Choose how SmartFit measures you. You can switch to another option later.</p>
+      <div role="radiogroup" aria-label="How to measure">
+        {opts.map(([m, title, sub]) => m ? (
+          <button type="button" role="radio" aria-checked={mode === m} class={`opt ${mode === m ? "on" : ""}`} onClick={() => onMode(m)}>
+            <span class="radio" /><div><b>{title}</b><span>{sub}</span></div>
+          </button>
+        ) : (
+          <div class="opt off" aria-disabled="true">
+            <span class="radio" /><div><b>{title}</b><span>{sub}</span></div><span class="tag">Coming soon</span>
+          </div>
+        ))}
+      </div>
       <label class="check">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed((e.target as HTMLInputElement).checked)} />
-        <span>I agree to temporary processing of my measurements.
-          <small>Stored only for this session and not linked to your name. No face recognition.</small></span>
+        <span>I agree to temporary processing of my measurements{photo ? " and photos" : ""}.
+          <small>Stored only for this session and not linked to your name. No face recognition.{photo ? " Live video stays on your device." : ""}</small></span>
       </label>
       {error && <div class="alert" role="alert">{error}</div>}
       <button class="btn primary" disabled={!agreed || busy} onClick={async () => {
@@ -144,8 +162,8 @@ function Chips({ items, value, onPick }: { items: [string, string][]; value: str
 
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
-function Profile({ api, token, onSaved, onConsentLost }: {
-  api: Api; token: string; onSaved: (id: string) => void; onConsentLost: (msg: string) => void;
+function Profile({ api, token, step, onSaved, onConsentLost }: {
+  api: Api; token: string; step: string; onSaved: (id: string) => void; onConsentLost: (msg: string) => void;
 }) {
   const [metric, setMetric] = useState(true);
   const [cm, setCm] = useState(""); const [ft, setFt] = useState(""); const [inch, setInch] = useState("");
@@ -197,7 +215,7 @@ function Profile({ api, token, onSaved, onConsentLost }: {
 
   return (
     <form onSubmit={submit} noValidate>
-      <div class="step">Step 2 of 3</div>
+      <div class="step">{step}</div>
       <h2>A little about you</h2>
       <p>Used only to estimate your measurements and size.</p>
       <div class="seg" role="group" aria-label="Units">
@@ -233,8 +251,8 @@ function Profile({ api, token, onSaved, onConsentLost }: {
 const FIT_LABEL = { SLIM: "Slim fit", REGULAR: "Regular fit", LOOSE: "Loose fit" } as const;
 
 /** PID5 size result (BM-02): recommended size, confidence badge, plain reason and the estimated measurements. */
-function Result({ api, token, sessionId, chartId, onClose, onRestart, onConsentLost }: {
-  api: Api; token: string; sessionId: string; chartId?: string;
+function Result({ api, token, sessionId, chartId, step, photoTaken, onClose, onRestart, onConsentLost }: {
+  api: Api; token: string; sessionId: string; chartId?: string; step: string; photoTaken: boolean;
   onClose: () => void; onRestart: () => void; onConsentLost: (msg: string) => void;
 }) {
   const [rec, setRec] = useState<Recommendation | null>(null);
@@ -267,7 +285,7 @@ function Result({ api, token, sessionId, chartId, onClose, onRestart, onConsentL
   if (!rec) {
     return (
       <div role="status" aria-live="polite">
-        <div class="step">Step 3 of 3</div>
+        <div class="step">{step}</div>
         <h2>Finding your size…</h2>
         <div class="spin" aria-hidden="true" />
         <p>Estimating your measurements and comparing them with this brand’s size chart.</p>
@@ -279,7 +297,7 @@ function Result({ api, token, sessionId, chartId, onClose, onRestart, onConsentL
   const tiles: [string, number][] = [["Chest", m.chest_cm], ["Waist", m.waist_cm], ["Hip", m.hip_cm], ["Shoulder", m.shoulder_cm]];
   return (
     <div role="status" aria-live="polite">
-      <div class="step">Step 3 of 3</div>
+      <div class="step">{step}</div>
       <h2>Here’s your fit</h2>
       {rec.size ? (
         <div class="result">
@@ -303,7 +321,8 @@ function Result({ api, token, sessionId, chartId, onClose, onRestart, onConsentL
           <div class="tile"><span>{label}</span><b>{v.toFixed(1)}</b><em>cm</em></div>
         ))}
       </div>
-      <p class="small">Estimated from your height, weight, age range and body type. Accurate to about ±{rec.typical_error_cm} cm.</p>
+      <p class="small">Estimated from your height, weight, age range and body type. Accurate to about ±{rec.typical_error_cm} cm.
+        {photoTaken && " Your photo passed the quality checks; measuring from photos is being added next."}</p>
       <button class="btn primary" onClick={onClose}>{rec.size ? `Back to the product · size ${rec.size}` : "Back to the product"}</button>
       <button class="btn secondary" onClick={onRestart}>Start over</button>
     </div>
