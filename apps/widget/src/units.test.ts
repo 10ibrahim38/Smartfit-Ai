@@ -28,7 +28,8 @@ describe("Fit Profile boundaries (TID16, TID17)", () => {
     expect(toApi(199.98, 35, 200)).toBe(200);
   });
   it("requires a value", () => {
-    expect(heightError(null)).toBe("Enter your height.");
-    expect(weightError(Number.NaN)).toBe("Enter your weight.");
+    expect(heightError(null)).toBe("missing");
+    expect(weightError(Number.NaN)).toBe("missing");
+    expect(heightError(119)).toBe("range");
   });
 });

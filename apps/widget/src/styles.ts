@@ -45,10 +45,10 @@ p { margin:0 0 14px; color:#3b3833; }
 .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
 label.f { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
 .row { display:flex; gap:8px; }
-.inp { display:flex; align-items:center; border:1px solid var(--line); border-radius:10px; padding:0 12px; flex:1; background:#fff; }
+.inp { display:flex; align-items:center; border:1px solid var(--line); border-radius:10px; padding:0 12px; gap:8px; flex:1; background:#fff; }
 .inp.bad { border-color:var(--err); }
 .inp input { border:0; outline:0; width:100%; padding:12px 0; font:500 16px/1 inherit; font-family:inherit; background:none; color:var(--ink); }
-.inp em { font-style:normal; color:var(--muted); font-size:14px; }
+.inp em { font-style:normal; color:var(--muted); font-size:14px; white-space:nowrap; }
 .err { color:var(--err); font-size:12px; margin-top:4px; }
 .chips { display:flex; flex-wrap:wrap; gap:6px; }
 .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 13px; font:500 14px/1 inherit; font-family:inherit; cursor:pointer; color:var(--ink); }
@@ -117,4 +117,17 @@ button.opt { width:100%; background:#fff; text-align:left; font:inherit; color:i
 .vseg button { border:0; background:none; color:#fff; padding:7px 12px; border-radius:999px; font:600 13px/1 inherit; font-family:inherit; cursor:pointer; }
 .vseg button.on { background:#fff; color:var(--ink); }
 .lock { text-align:center; font-size:12px; color:#cfcac2; margin:12px 0 0; }
+/* WG-05: language switch, Urdu font and right-to-left layout */
+.tools { display:flex; align-items:center; gap:4px; }
+.lang { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:6px 11px; font:600 13px/1.2 inherit; font-family:inherit; cursor:pointer; }
+.lang:hover { background:var(--soft); }
+[lang=ur] { font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting","Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif; }
+.sheet[lang=ur] { line-height:1.9; }
+[lang=ur] h2 { font-family:inherit; font-size:24px; line-height:1.7; }
+[lang=ur] .btn, [lang=ur] .chip, [lang=ur] .seg button, [lang=ur] .vseg button, .launch[lang=ur], [lang=ur] .launch { line-height:1.7; padding-top:9px; padding-bottom:9px; }
+[lang=ur] .size, [lang=ur] .count { font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+[dir=rtl] button.opt { text-align:right; }
+[dir=rtl] .tag { margin-left:0; margin-right:auto; }
+[dir=rtl] .tips { padding-left:0; padding-right:18px; }
+[dir=rtl] .inp input { text-align:right; }
 `;

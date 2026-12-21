@@ -36,6 +36,7 @@ class Estimate:
     outside_training_range: bool
     photo_used: bool = False
     photo_note: Optional[str] = None  # why the photo wasn't used (safe to show)
+    photo_note_code: Optional[str] = None  # the same as a code, for translation (WG-05)
 
 
 def _headers() -> Dict[str, str]:
@@ -58,6 +59,7 @@ def _estimate_from(data: dict) -> Estimate:
         outside_training_range=data["outside_training_range"],
         photo_used=data.get("photo_used", False),
         photo_note=data.get("photo_note"),
+        photo_note_code=data.get("photo_note_code"),
     )
 
 

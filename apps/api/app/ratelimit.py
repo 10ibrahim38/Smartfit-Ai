@@ -19,7 +19,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from . import config
+from . import config, i18n
 from .db import engine
 from .models import RateLimitCounter
 from .security import PREFIX_LEN
@@ -83,9 +83,8 @@ def cleanup(db: Session, start: datetime) -> None:
         RateLimitCounter.window_start < start - timedelta(minutes=KEEP_MINUTES)))  # type: ignore[arg-type]
 
 
-def too_many(retry_after: int) -> JSONResponse:
-    wait = f"about {retry_after} seconds" if retry_after > 1 else "a moment"
-    return JSONResponse({"detail": f"Too many tries in a short time. Please wait {wait} and try again."},
+def too_many(retry_after: int, lang: str = "en") -> JSONResponse:
+    return JSONResponse({"detail": i18n.too_many(retry_after, lang)},
                         status_code=429, headers={"Retry-After": str(retry_after)})
 
 
@@ -109,7 +108,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 over = hit(db, f"key:{name}:{key[:PREFIX_LEN]}", start) > per_key or over
             db.commit()
         if over:
-            return too_many(left)
+            return too_many(left, i18n.lang_of(request.headers.get("accept-language")))
 
         response = await call_next(request)
         if response.status_code == 401:

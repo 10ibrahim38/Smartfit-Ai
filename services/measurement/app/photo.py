@@ -36,7 +36,12 @@ RANGE = {"chest_w": (20, 60), "waist_w": (18, 65), "hip_w": (25, 70), "shoulder_
 
 
 class PhotoProblem(Exception):
-    """The photo can't be measured; the message is safe to show to the shopper."""
+    """The photo can't be measured; the message is safe to show to the shopper. `code` names the problem so the
+    gateway can show it in the shopper's language (WG-05)."""
+
+    def __init__(self, message: str, code: str = "unreadable"):
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass
@@ -59,7 +64,7 @@ def landmarker() -> PoseLandmarker:
 def decode(data: bytes) -> np.ndarray:
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
-        raise PhotoProblem("We couldn’t open that photo.")
+        raise PhotoProblem("We couldn’t open that photo.", "unreadable")
     h, w = img.shape[:2]
     scale = MAX_SIDE / max(h, w)
     if scale < 1:
@@ -94,9 +99,9 @@ def measure(data: bytes, height_cm: float, view: str) -> Reading:
     with _lock:
         res = landmarker().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb)))
     if not res.pose_landmarks:
-        raise PhotoProblem("We couldn’t find a person in the photo.")
+        raise PhotoProblem("We couldn’t find a person in the photo.", "no_person")
     if len(res.pose_landmarks) > 1:
-        raise PhotoProblem("There is more than one person in the photo.")
+        raise PhotoProblem("There is more than one person in the photo.", "many_people")
     lm = res.pose_landmarks[0]
     px = lambda i: (lm[i].x * w, lm[i].y * h)  # noqa: E731
     mask = res.segmentation_masks[0].numpy_view().reshape(h, w) > 0.5
@@ -107,26 +112,26 @@ def measure(data: bytes, height_cm: float, view: str) -> Reading:
     hip_y = (px(L_HIP)[1] + px(R_HIP)[1]) / 2
     torso = hip_y - sh_y
     if torso < 0.12 * h:
-        raise PhotoProblem("You’re too small in the photo to measure.")
+        raise PhotoProblem("You’re too small in the photo to measure.", "too_small")
     # Same front/side test as the widget's live checks: shoulder width compared with torso height.
     ratio = abs(px(L_SH)[0] - px(R_SH)[0]) / torso
     if view == "front" and ratio < FRONT_MIN_RATIO:
-        raise PhotoProblem("In the front photo you need to face the camera.")
+        raise PhotoProblem("In the front photo you need to face the camera.", "not_front")
     if view == "side" and ratio > SIDE_MAX_RATIO:
-        raise PhotoProblem("In the side photo you need to stand sideways to the camera.")
+        raise PhotoProblem("In the side photo you need to stand sideways to the camera.", "not_side")
     count, labels = cv2.connectedComponents(mask.astype(np.uint8))
     seed = labels[int(np.clip((sh_y + hip_y) / 2, 0, h - 1)), cx]
     if seed == 0:
-        raise PhotoProblem("We couldn’t see your outline clearly. Try a plainer background.")
+        raise PhotoProblem("We couldn’t see your outline clearly. Try a plainer background.", "outline")
     body = labels == seed
 
     rows = np.flatnonzero(body.any(axis=1))
     top, bottom = int(rows[0]), int(rows[-1])
     feet_y = max(px(i)[1] for i in FEET)
     if top <= 1 or bottom >= h - 2 or feet_y > h:
-        raise PhotoProblem("We need your whole body in the photo, head to feet.")
+        raise PhotoProblem("We need your whole body in the photo, head to feet.", "not_full_body")
     if abs(bottom - feet_y) > 0.06 * (bottom - top):
-        raise PhotoProblem("We couldn’t see where your feet end. Stand on a plain floor, away from objects.")
+        raise PhotoProblem("We couldn’t see where your feet end. Stand on a plain floor, away from objects.", "feet")
     cm_per_px = height_cm / (bottom - top + 1)
 
     def at(frac: float) -> int:
@@ -195,5 +200,5 @@ def measure(data: bytes, height_cm: float, view: str) -> Reading:
         lo, hi = RANGE[k]
         if not lo <= v <= hi:
             raise PhotoProblem("We couldn’t measure your outline. Wear fitted clothes and hold your arms slightly "
-                               "away from your body.")
+                               "away from your body.", "measure")
     return Reading(values=values, px_height=bottom - top + 1)

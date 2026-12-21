@@ -209,6 +209,13 @@ class MeasurementsOut(BaseModel):
     shoulder_cm: float
 
 
+class ResultWords(BaseModel):
+    """WG-05: the server's sentences in one language."""
+    reason: str
+    alternative_note: Optional[str] = None
+    photo_note: Optional[str] = None
+
+
 class RecommendationOut(BaseModel):
     size: Optional[str]  # None when the store has no usable size chart: show the measurements only
     confidence: Optional[int]  # 1-99
@@ -223,6 +230,8 @@ class RecommendationOut(BaseModel):
     method: str  # no_photo_model, photo_front, photo_front_side or profile_fallback
     photo_used: bool = False
     photo_note: Optional[str] = None  # why a photo couldn't be used
+    # The three sentences above in English and Urdu, so the widget can switch language without asking again.
+    texts: dict[str, ResultWords] = {}
 
 
 class PublicConfig(BaseModel):

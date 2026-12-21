@@ -11,14 +11,14 @@ import math
 import uuid
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from sqlmodel import Session, col, select
 
-from .. import measurement_client
+from .. import i18n, measurement_client
 from ..db import get_session
 from ..matching import match_size
 from ..models import ChartType, ConsentRecord, ShopperSession, SizeChart, SizeChartRow, SizeRecommendation, Store
-from ..schemas import MeasurementsOut, RecommendationIn, RecommendationOut
+from ..schemas import MeasurementsOut, RecommendationIn, RecommendationOut, ResultWords
 from .widget import widget_store
 
 router = APIRouter(prefix="/v1/widget", tags=["widget"])
@@ -53,7 +53,7 @@ def shopper_for(db: Session, store: Store, session_id, consent_token: str) -> Sh
 
 
 def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart | None,
-            est: measurement_client.Estimate) -> RecommendationOut:
+            est: measurement_client.Estimate, lang: str = "en") -> RecommendationOut:
     match = None
     if chart is not None:
         rows = db.exec(select(SizeChartRow).where(SizeChartRow.chart_id == chart.id)
@@ -70,13 +70,21 @@ def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart
     db.commit()
 
     errors = [est.expected_error_cm[d] for d in ("chest", "waist", "hip") if d in est.expected_error_cm]
+    texts = {
+        "en": ResultWords(reason=match.reason if match else NO_CHART,
+                          alternative_note=match.alternative_note if match else None, photo_note=est.photo_note),
+        "ur": ResultWords(reason=match.reason_ur if match else i18n.NO_CHART_UR,
+                          alternative_note=match.alternative_note_ur if match else None,
+                          photo_note=i18n.photo_note_ur(est.photo_note_code, est.photo_note)),
+    }
+    words = texts[lang]
     return RecommendationOut(
         size=match.size if match else None,
         confidence=match.confidence if match else None,
         confidence_level=match.level if match else None,
-        reason=match.reason if match else NO_CHART,
+        reason=words.reason,
         alternative_size=match.alternative if match else None,
-        alternative_note=match.alternative_note if match else None,
+        alternative_note=words.alternative_note,
         fit_preference=shopper.fit_preference,
         chart_name=chart.name if chart else None,
         measurements=MeasurementsOut(chest_cm=m["chest"], waist_cm=m["waist"], hip_cm=m["hip"],
@@ -84,7 +92,8 @@ def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart
         typical_error_cm=math.ceil(max(errors)) if errors else 3,
         method=est.method,
         photo_used=est.photo_used,
-        photo_note=est.photo_note,
+        photo_note=words.photo_note,
+        texts=texts,
     )
 
 
@@ -92,7 +101,8 @@ BUSY = "Sizing is busy right now. Please try again in a moment."
 
 
 @router.post("/recommendation", response_model=RecommendationOut)
-def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: Session = Depends(get_session)):
+def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: Session = Depends(get_session),
+              accept_language: Optional[str] = Header(default=None)):
     """No photo: measurements from the fit profile (BM-07)."""
     shopper = shopper_for(db, store, body.session_id, body.consent_token)
     chart = pick_chart(db, store, body.chart_id)
@@ -101,7 +111,7 @@ def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: 
                                           shopper.gender.value)
     except measurement_client.MeasurementUnavailable as err:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from err
-    return respond(db, store, shopper, chart, est)
+    return respond(db, store, shopper, chart, est, i18n.lang_of(accept_language))
 
 
 def read_photo(upload: UploadFile) -> bytes:
@@ -122,6 +132,7 @@ def recommend_from_photo(  # plain def: FastAPI runs it in its thread pool
     chart_id: Annotated[Optional[uuid.UUID], Form()] = None,
     store: Store = Depends(widget_store),
     db: Session = Depends(get_session),
+    accept_language: Annotated[Optional[str], Header()] = None,
 ):
     """BM-01: front photo (and optional side photo) plus the fit profile. If the photo can't be used the
     measurement service falls back to the profile estimate and says why (photo_note)."""
@@ -136,4 +147,4 @@ def recommend_from_photo(  # plain def: FastAPI runs it in its thread pool
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from err
     finally:
         del front_bytes, side_bytes
-    return respond(db, store, shopper, chart, est)
+    return respond(db, store, shopper, chart, est, i18n.lang_of(accept_language))
