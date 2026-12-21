@@ -92,6 +92,7 @@ button.opt { width:100%; background:#fff; text-align:left; font:inherit; color:i
 .cam video.mirror { transform:scaleX(-1); }
 .ctop { position:absolute; top:14px; left:14px; right:14px; display:flex; align-items:center; justify-content:space-between; z-index:2; }
 .cbtn { width:44px; height:44px; border-radius:50%; border:0; background:rgba(40,40,40,.6); color:#fff; font-size:18px; cursor:pointer; }
+.cbtn-space { width:44px; }
 .cpill { display:inline-flex; align-items:center; gap:8px; background:rgba(40,40,40,.6); padding:9px 14px; border-radius:999px; font-size:14px; font-weight:500; }
 .cpill i { width:8px; height:8px; border-radius:50%; background:#ff4d4d; }
 .bubble { position:absolute; top:72px; left:50%; transform:translateX(-50%); z-index:2; background:#fff; color:var(--ink); padding:10px 16px;

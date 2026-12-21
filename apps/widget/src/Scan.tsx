@@ -33,8 +33,41 @@ function cameraProblem(err: unknown): string {
     return "Camera access was blocked. To use it, allow the camera for this site in your browser’s settings (the camera or lock icon next to the address), then try again — or upload a photo instead.";
   }
   if (name === "NotFoundError" || name === "OverconstrainedError") return "We couldn’t find a camera on this device. You can upload a photo instead.";
-  if (name === "NotReadableError") return "Your camera is being used by another app. Close it and try again, or upload a photo instead.";
+  if (name === "NotReadableError" || name === "AbortError") {
+    return "Your camera couldn’t start. It may be in use by another app or browser tab (for example Zoom, Teams or the Camera app) — close it and try again, or upload a photo instead.";
+  }
   return "We couldn’t start the camera. You can try again or upload a photo instead.";
+}
+
+// Infrared sensors used for face sign-in (e.g. "HP IR Camera") are listed as cameras but can't stream normal video.
+const IR = /\bIR\b|infrared/i;
+const BASE: MediaTrackConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
+const NO_RETRY = ["NotAllowedError", "SecurityError"]; // the shopper said no: don't try other cameras
+
+/** Cameras on this device, ordinary ones first and infrared sensors last (labels are known once permission is given). */
+async function listCameras(): Promise<MediaDeviceInfo[]> {
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId);
+  return [...all.filter((d) => !IR.test(d.label)), ...all.filter((d) => IR.test(d.label))];
+}
+
+/**
+ * Opens a camera. Asking for the front camera can pick a laptop's infrared sensor or a busy camera, which fails with
+ * NotReadableError; then every other camera is tried in turn before giving up.
+ */
+async function openCamera(deviceId?: string): Promise<MediaStream> {
+  const get = (video: MediaTrackConstraints | true) => navigator.mediaDevices.getUserMedia({ video, audio: false });
+  let first: unknown;
+  try {
+    return await get(deviceId ? { ...BASE, deviceId: { exact: deviceId } } : { ...BASE, facingMode: "user" });
+  } catch (err) {
+    if (NO_RETRY.includes((err as { name?: string })?.name ?? "")) throw err;
+    first = err;
+  }
+  for (const cam of await listCameras().catch(() => [])) {
+    if (cam.deviceId === deviceId) continue;
+    try { return await get({ ...BASE, deviceId: { exact: cam.deviceId } }); } catch { /* try the next camera */ }
+  }
+  try { return await get(true); } catch { throw first; }
 }
 
 /** Draws a video frame or image onto a canvas no larger than MAX_SIDE (never mirrored). */
@@ -67,7 +100,9 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const [check, setCheck] = useState<Assessment | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const [mirror, setMirror] = useState(true); // front cameras are shown mirrored, like a mirror
+  const [cameraId, setCameraId] = useState<string | undefined>(undefined);
+  const [cameraCount, setCameraCount] = useState(0); // usable (non-infrared) cameras, for the switch button
   const [shot, setShot] = useState<{ blob: Blob; url: string; view: View } | null>(null);
   const [photos, setPhotos] = useState<Partial<Photos>>({});
   const [busy, setBusy] = useState(false);
@@ -92,15 +127,16 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
     stream.current = null;
   }
 
-  async function startCamera(face = facing) {
+  async function startCamera(deviceId = cameraId) {
     setProblem(null);
     if (!window.isSecureContext || !cameraSupported()) { setProblem(cameraProblem(null)); setPhase("problem"); return; }
     stopCamera();
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
-      });
-      setFacing(face);
+      stream.current = await openCamera(deviceId);
+      const settings = stream.current.getVideoTracks()[0]?.getSettings() ?? {};
+      setCameraId(settings.deviceId);
+      setMirror(settings.facingMode !== "environment");
+      listCameras().then((c) => setCameraCount(c.filter((d) => !IR.test(d.label)).length)).catch(() => {});
       setCheck(null); setCount(null);
       setStreamNo((n) => n + 1);
       setPhase("live");
@@ -108,6 +144,14 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       setProblem(cameraProblem(err));
       setPhase("problem");
     }
+  }
+
+  /** Switch button: the next ordinary camera (front/back on phones, built-in/USB on laptops). */
+  async function nextCamera() {
+    const cams = (await listCameras()).filter((d) => !IR.test(d.label));
+    if (cams.length < 2) return;
+    const i = cams.findIndex((d) => d.deviceId === cameraId);
+    startCamera(cams[(i + 1) % cams.length].deviceId);
   }
 
   // Live loop: about 10 checks a second; 3 s of passing checks takes the photo.
@@ -190,11 +234,11 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
     return (
       <div class="live" role="dialog" aria-label="Camera scan">
         <div class="cam">
-          <video ref={video} playsInline muted class={facing === "user" ? "mirror" : ""} />
+          <video ref={video} playsInline muted class={mirror ? "mirror" : ""} />
           <div class="ctop">
             <button class="cbtn" aria-label="Stop camera" onClick={() => { stopCamera(); setPhase("intro"); }}>✕</button>
             <span class="cpill"><i />{view === "front" ? "Front view" : "Side view"} · Live</span>
-            <button class="cbtn" aria-label="Switch camera" onClick={() => startCamera(facing === "user" ? "environment" : "user")}>⟲</button>
+            {cameraCount > 1 ? <button class="cbtn" aria-label="Switch camera" onClick={nextCamera}>⟲</button> : <span class="cbtn-space" />}
           </div>
           <div class={`bubble ${c?.ok ? "good" : ""}`} aria-live="polite">
             {c?.ok && <span class="tick">✓</span>}
