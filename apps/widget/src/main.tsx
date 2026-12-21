@@ -2,6 +2,7 @@
  * SmartFit storefront widget — WG-01 (loader), WG-02 (18+ gate and consent), WG-03 (fit profile), WG-04 (camera scan).
  * NFR-05: if the store is busy (429), the button waits for Retry-After and tries once more.
  * WG-05: English or Urdu; data-lang="ur" on the script tag makes Urdu the store's default.
+ * WG-06: within one visit, other product pages of the store show the shopper's size straight away.
  * Embedded with: <script async src="https://<service>/widget.js" data-key="pk_test_…"></script>
  */
 import { render } from "preact";
@@ -38,7 +39,7 @@ function boot(script: HTMLScriptElement | null, retried = false) {
     mount.className = "sf";
     root.appendChild(mount);
     // Optional data-chart="<size chart id>" picks the chart for this product page (BM-02).
-    render(<App api={api} base={base} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
+    render(<App api={api} base={base} storeKey={key} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
       chartId={script?.dataset.chart || undefined} />, mount);
   }).catch((err) => {
     if (err instanceof ApiError && err.status === 429 && !retried) {

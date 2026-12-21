@@ -14,6 +14,9 @@ FIREBASE_WEB_CONFIG = {
 }
 POLICY_VERSION = os.getenv("POLICY_VERSION", "2026-11")
 DEFAULT_MONTHLY_QUOTA = int(os.getenv("DEFAULT_MONTHLY_QUOTA", "1000"))
+# WG-06: how long one visit lasts after the shopper's consent. Within it the widget can size the shopper on other
+# product pages without asking again; after it the shopper starts from the 18+ check.
+VISIT_HOURS = float(os.getenv("VISIT_HOURS", "2"))
 
 # Fit-profile limits agreed for WG-03 (decision table DT7)
 HEIGHT_CM_MIN, HEIGHT_CM_MAX = 120, 220

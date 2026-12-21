@@ -9,12 +9,13 @@ logged or stored in the database; only the resulting measurements and the method
 """
 import math
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from sqlmodel import Session, col, select
 
-from .. import i18n, measurement_client
+from .. import config, i18n, measurement_client
 from ..db import get_session
 from ..matching import match_size
 from ..models import ChartType, ConsentRecord, ShopperSession, SizeChart, SizeChartRow, SizeRecommendation, Store
@@ -46,10 +47,17 @@ def shopper_for(db: Session, store: Store, session_id, consent_token: str) -> Sh
     shopper = db.get(ShopperSession, session_id)
     consent = db.get(ConsentRecord, shopper.consent_id) if shopper else None
     if (shopper is None or consent is None or shopper.store_id != store.id
-            or consent.consent_token != consent_token):
+            or consent.consent_token != consent_token or not within_visit(consent.accepted_at)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED,
                             "Session missing or expired. Please restart from the 18+ check.")
     return shopper
+
+
+def within_visit(accepted_at: datetime) -> bool:
+    """WG-06: a visit lasts VISIT_HOURS from consent. SQLite gives back times without a zone; they are UTC."""
+    if accepted_at.tzinfo is None:
+        accepted_at = accepted_at.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - accepted_at < timedelta(hours=config.VISIT_HOURS)
 
 
 def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart | None,
@@ -61,12 +69,15 @@ def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart
         match = match_size(est.measurements, est.expected_error_cm, rows, shopper.fit_preference,
                            chart.fabric_stretch, est.outside_training_range)
 
-    m = est.measurements
+    m, err = est.measurements, est.expected_error_cm
     db.add(SizeRecommendation(
         session_id=shopper.id, store_id=store.id, chart_id=chart.id if chart else None,
         chart_name=chart.name if chart else None, size_label=match.size if match else None,
         confidence=match.confidence if match else None, chest_cm=m["chest"], waist_cm=m["waist"], hip_cm=m["hip"],
-        shoulder_cm=m["shoulder"], method=est.method, model_version=est.model_version))
+        shoulder_cm=m["shoulder"], method=est.method, model_version=est.model_version,
+        chest_err_cm=err.get("chest"), waist_err_cm=err.get("waist"), hip_err_cm=err.get("hip"),
+        shoulder_err_cm=err.get("shoulder"), outside_training_range=est.outside_training_range,
+        photo_note=est.photo_note[:400] if est.photo_note else None, photo_note_code=est.photo_note_code))
     db.commit()
 
     errors = [est.expected_error_cm[d] for d in ("chest", "waist", "hip") if d in est.expected_error_cm]
@@ -112,6 +123,34 @@ def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: 
     except measurement_client.MeasurementUnavailable as err:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from err
     return respond(db, store, shopper, chart, est, i18n.lang_of(accept_language))
+
+
+NOT_MEASURED = "No measurements for this visit yet."
+
+
+def stored_estimate(rec: SizeRecommendation) -> measurement_client.Estimate:
+    """The measurements of an earlier result in this visit, as if just measured (WG-06)."""
+    errors = {d: e for d, e in (("chest", rec.chest_err_cm), ("waist", rec.waist_err_cm), ("hip", rec.hip_err_cm),
+                                ("shoulder", rec.shoulder_err_cm)) if e is not None}
+    return measurement_client.Estimate(
+        measurements={"chest": rec.chest_cm, "waist": rec.waist_cm, "hip": rec.hip_cm, "shoulder": rec.shoulder_cm},
+        expected_error_cm=errors, method=rec.method, model_version=rec.model_version,
+        outside_training_range=rec.outside_training_range, photo_used=rec.method.startswith("photo_"),
+        photo_note=rec.photo_note, photo_note_code=rec.photo_note_code)
+
+
+@router.post("/recommendation/again", response_model=RecommendationOut)
+def recommend_again(body: RecommendationIn, store: Store = Depends(widget_store), db: Session = Depends(get_session),
+                    accept_language: Optional[str] = Header(default=None)):
+    """WG-06: the same shopper on another product page of the store. Their latest measurements in this visit are
+    matched against this page's size chart: nothing is measured again and no photo is needed."""
+    shopper = shopper_for(db, store, body.session_id, body.consent_token)
+    last = db.exec(select(SizeRecommendation).where(SizeRecommendation.session_id == shopper.id)
+                   .order_by(col(SizeRecommendation.created_at).desc())).first()
+    if last is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_MEASURED)
+    chart = pick_chart(db, store, body.chart_id)
+    return respond(db, store, shopper, chart, stored_estimate(last), i18n.lang_of(accept_language))
 
 
 def read_photo(upload: UploadFile) -> bytes:
