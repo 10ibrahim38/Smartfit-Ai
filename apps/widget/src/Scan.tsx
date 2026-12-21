@@ -81,17 +81,6 @@ function toCanvas(src: HTMLVideoElement | HTMLImageElement, w: number, h: number
 const toJpeg = (c: HTMLCanvasElement) =>
   new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("capture failed"))), "image/jpeg", 0.9));
 
-/** Upload wording for a failed check. Position in the frame and distance don't matter for a still photo. */
-function uploadIssue(a: Assessment, view: View): string | null {
-  if (a.ok) return null;
-  if (!a.onePerson) return a.message.startsWith("Only one") ? "Only one person should be in the photo." : "We couldn’t find a person in it.";
-  if (!a.goodLight) return "It’s too dark or too bright. Choose a photo taken in even light.";
-  if (/head|feet|Step back/.test(a.message)) return "We need your whole body in the photo, from head to feet, with a little space around you.";
-  if (/Face the camera/.test(a.message)) return "Choose a photo where you face the camera, arms slightly away from your body.";
-  if (/sideways/.test(a.message)) return view === "side" ? "Choose a photo where you stand sideways to the camera." : null;
-  return null; // "Come a little closer", "Move to the centre": fine for an uploaded photo
-}
-
 export function Scan({ base, mode, step, onDone, onSkip }: Props) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [source, setSource] = useState<"camera" | "upload">(mode);
@@ -202,7 +191,8 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       await img.decode();
       const canvas = toCanvas(img, img.naturalWidth, img.naturalHeight);
       if (engine.current) {
-        const issue = uploadIssue(await engine.current.assessImage(canvas, view), view);
+        const a = await engine.current.assessImage(canvas, view);
+        const issue = a.ok ? null : a.message;
         if (issue) { setProblem(`We can’t use this photo. ${issue}`); return; }
       }
       const blob = await toJpeg(canvas);

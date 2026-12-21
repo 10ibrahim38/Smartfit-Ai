@@ -4,7 +4,7 @@
  * runtime and pose model, which are served by our own API under /vendor/mediapipe/. No image leaves the device here.
  */
 import { PoseLandmarker, type WasmFileset } from "@mediapipe/tasks-vision";
-import { assess, brightness, type Assessment, type Lm, type View } from "./checks";
+import { assess, brightness, type Assessment, type Lm, type Luma, type View } from "./checks";
 
 export type { Assessment, View };
 export type Engine = {
@@ -41,8 +41,11 @@ export async function createEngine(base: string): Promise<Engine> {
   const sample = document.createElement("canvas");
   sample.width = sample.height = 24;
   const ctx = sample.getContext("2d", { willReadFrequently: true })!;
-  const luma = (src: CanvasImageSource) => {
-    ctx.drawImage(src, 0, 0, 24, 24);
+  /** Brightness of the whole image, or of one part of it (the person). */
+  const lumaOf = (src: CanvasImageSource, w: number, h: number): Luma => (box) => {
+    const b = box ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
+    const sw = Math.max(1, (b.x1 - b.x0) * w), sh = Math.max(1, (b.y1 - b.y0) * h);
+    ctx.drawImage(src, b.x0 * w, b.y0 * h, sw, sh, 0, 0, 24, 24);
     return brightness(ctx.getImageData(0, 0, 24, 24).data);
   };
 
@@ -51,7 +54,8 @@ export async function createEngine(base: string): Promise<Engine> {
       const ts = Math.max(performance.now(), lastTs + 1); // MediaPipe needs increasing timestamps
       lastTs = ts;
       const res = landmarker.detectForVideo(video, ts);
-      const a = assess(res.landmarks as Lm[][], video.videoWidth, video.videoHeight, luma(video), view, previous);
+      const a = assess(res.landmarks as Lm[][], video.videoWidth, video.videoHeight,
+        lumaOf(video, video.videoWidth, video.videoHeight), view, previous);
       previous = a.pose;
       return a;
     },
@@ -61,7 +65,7 @@ export async function createEngine(base: string): Promise<Engine> {
       await landmarker.setOptions({ runningMode: "VIDEO" });
       mode = "VIDEO";
       previous = null;
-      return assess(res.landmarks as Lm[][], image.width, image.height, luma(image), view);
+      return assess(res.landmarks as Lm[][], image.width, image.height, lumaOf(image, image.width, image.height), view, null, "photo");
     },
     close() { landmarker.close(); },
   };
