@@ -20,7 +20,7 @@ def test_reasons_come_in_both_languages():
     assert "loose fit" in m.reason
     assert "ڈھیلی فٹنگ" in m.reason_ur and "L" in m.reason_ur and "سینٹی میٹر" in m.reason_ur
     small = match_size(body(70, 78), ERRORS, ROWS, FitPreference.REGULAR, FabricStretch.LOW)
-    assert small is not None and "سب سے چھوٹے سائز XS" in small.reason_ur
+    assert small is not None and "سب سے چھوٹے سائز XS" in small.reason_ur.replace("\u2066", "").replace("\u2069", "")
 
 
 def test_recommendation_in_urdu(client, store, live_key, consent_token, session_id, stub_estimate):  # noqa: F811
@@ -32,7 +32,7 @@ def test_recommendation_in_urdu(client, store, live_key, consent_token, session_
                     json={"consent_token": consent_token, "session_id": session_id}, headers=UR)
     out = r.json()
     assert r.status_code == 200 and out["size"] == "M"
-    assert out["reason"] == out["texts"]["ur"]["reason"] and "سائز M" in out["reason"]
+    assert out["reason"] == out["texts"]["ur"]["reason"] and "سائز \u2066M\u2069" in out["reason"]
     assert "inside this brand’s M range" in out["texts"]["en"]["reason"]
 
 

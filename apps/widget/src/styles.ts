@@ -62,6 +62,7 @@ label.f { display:block; font-size:13px; font-weight:600; margin:12px 0 6px; }
 .result { display:flex; gap:14px; align-items:flex-start; border:1px solid var(--line); border-radius:16px; padding:14px; margin:6px 0 16px; }
 .size { flex:none; width:84px; height:84px; border-radius:12px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center;
   font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; font-size:40px; }
+.size.long { font-size:22px; padding:0 6px; text-align:center; }
 .why { min-width:0; }
 .why b { display:block; font-size:16px; margin-bottom:6px; }
 .why p { font-size:13px; margin:8px 0 0; }
