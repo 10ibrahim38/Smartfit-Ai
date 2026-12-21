@@ -1,17 +1,25 @@
 """SmartFit AI — FastAPI application."""
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config
+from . import config, measurement_client
 from .cors import WidgetCORSMiddleware
 from .routers import merchant, recommendation, size_charts, widget
 from .schemas import PublicConfig
 
-app = FastAPI(title="SmartFit AI API", version="0.2.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    measurement_client.warm_up()  # so the first shopper doesn't wait while the HTTP client is set up
+    yield
+
+
+app = FastAPI(title="SmartFit AI API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(WidgetCORSMiddleware)
 app.include_router(merchant.router)
 app.include_router(size_charts.router)

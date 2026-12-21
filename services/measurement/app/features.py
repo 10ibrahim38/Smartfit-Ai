@@ -25,3 +25,16 @@ def feature_row(height_cm: float, weight_kg: float, bracket: str, gender: str) -
     """gender is FEMALE or MALE here; 'prefer not to say' is handled by averaging both (see estimator)."""
     bmi = weight_kg / (height_cm / 100) ** 2
     return [height_cm, weight_kg, bmi, AGE_MIDPOINT[bracket], 1.0 if gender == "FEMALE" else 0.0]
+
+
+# BM-01: body widths (front photo) and depths (side photo) in cm, measured from the shopper's outline.
+# Training uses the matching ANSUR II columns; the running service measures them from photos.
+FRONT: List[str] = ["chest_w", "waist_w", "hip_w", "shoulder_w"]
+SIDE: List[str] = ["chest_d", "waist_d", "hip_d"]
+
+
+def photo_row(widths: Dict[str, float], height_cm: float, weight_kg: float, bracket: str, gender: str,
+              depths: Dict[str, float] | None = None) -> List[float]:
+    """Profile inputs, then front widths, then (if the model uses a side photo) depths."""
+    row = feature_row(height_cm, weight_kg, bracket, gender) + [widths[k] for k in FRONT]
+    return row + [depths[k] for k in SIDE] if depths is not None else row

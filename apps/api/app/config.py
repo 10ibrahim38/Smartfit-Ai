@@ -21,6 +21,9 @@ WEIGHT_KG_MIN, WEIGHT_KG_MAX = 35, 200
 
 # Internal measurement service (services/measurement). On Cloud Run set MEASUREMENT_AUTH=gcp so the gateway sends
 # a Google-signed ID token (the measurement service is deployed without public access).
-MEASUREMENT_URL = os.getenv("MEASUREMENT_URL", "http://localhost:8001").rstrip("/")
+# 127.0.0.1, not "localhost": on Windows "localhost" tries IPv6 first and adds about 2 s to each new connection.
+MEASUREMENT_URL = os.getenv("MEASUREMENT_URL", "http://127.0.0.1:8001").rstrip("/")
 MEASUREMENT_AUTH = os.getenv("MEASUREMENT_AUTH", "none")
 MEASUREMENT_TIMEOUT_S = float(os.getenv("MEASUREMENT_TIMEOUT_S", "5"))
+# Photo measuring (BM-01) takes longer, especially on a cold start of the service.
+MEASUREMENT_PHOTO_TIMEOUT_S = float(os.getenv("MEASUREMENT_PHOTO_TIMEOUT_S", "15"))

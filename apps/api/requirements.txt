@@ -6,3 +6,4 @@ psycopg2-binary==2.9.10
 firebase-admin==6.6.0
 pydantic==2.10.3
 httpx==0.28.1
+python-multipart==0.0.20

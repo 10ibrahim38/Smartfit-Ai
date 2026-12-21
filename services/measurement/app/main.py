@@ -1,16 +1,18 @@
 """SmartFit AI measurement service (internal).
 
 Only the API gateway (apps/api) calls this service; it is not reachable from shoppers' browsers.
-Sprint 2: BM-07 estimate from height, weight, age range and gender. BM-01 (from a photo) will be added here.
+Sprint 2: BM-07 estimate from height, weight, age range and gender; BM-01 measurement from a front photo (and an
+optional side photo). Photos are processed in memory only: never written to disk, logged or kept after the request.
 """
+import time
 from contextlib import asynccontextmanager
 from enum import Enum
-from typing import Dict
+from typing import Annotated, Dict, Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import estimator
+from . import estimator, photo, pipeline
 
 
 @asynccontextmanager
@@ -18,6 +20,9 @@ async def lifespan(_: FastAPI):
     # Load the models at start-up so a broken model stops the service here, not on a shopper's request.
     estimator.models()
     estimator.metadata()
+    estimator.photo_models()
+    estimator.photo_metadata()
+    photo.landmarker()
     yield
 
 
@@ -83,3 +88,44 @@ def estimate(body: EstimateIn):
 def model_info():
     """Model version, training data and measured accuracy (for the report and the admin console)."""
     return estimator.metadata()
+
+
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+class MeasureOut(EstimateOut):
+    photo_used: bool = Field(description="False when the photo couldn't be used and the profile estimate is returned")
+    photo_note: Optional[str] = Field(default=None, description="Why the photo wasn't used (safe to show shoppers)")
+    photo_ms: int = Field(description="Time spent measuring the photos")
+
+
+async def read_photo(upload: UploadFile) -> bytes:
+    data = await upload.read(MAX_PHOTO_BYTES + 1)
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "Photo is larger than 5 MB.")
+    return data
+
+
+@app.post("/v1/measure", response_model=MeasureOut)
+async def measure(height_cm: Annotated[float, Form(ge=120, le=220)], weight_kg: Annotated[float, Form(ge=35, le=200)],
+                  age_bracket: Annotated[AgeBracket, Form()], gender: Annotated[Gender, Form()],
+                  front: Annotated[UploadFile, File()], side: Annotated[Optional[UploadFile], File()] = None):
+    """BM-01. Measures the front photo (and the side photo, if sent) and combines it with the profile.
+    Falls back to the BM-07 profile estimate, with a note, when the photo can't be used."""
+    front_bytes = await read_photo(front)
+    side_bytes = await read_photo(side) if side is not None else None
+    start = time.perf_counter()
+    try:
+        r = pipeline.run(front_bytes, side_bytes, height_cm, weight_kg, age_bracket.value, gender.value)
+    finally:
+        del front_bytes, side_bytes  # the photos are not needed beyond this point
+    used = r.method != "profile_fallback"
+    return MeasureOut(
+        measurements=Measurements(chest_cm=r.measurements["chest"], waist_cm=r.measurements["waist"],
+                                  hip_cm=r.measurements["hip"], shoulder_cm=r.measurements["shoulder"]),
+        method=r.method,
+        model_version=(estimator.photo_metadata() if used else estimator.metadata())["model_version"],
+        expected_error_cm=(estimator.photo_expected_error_cm(r.method == "photo_front_side") if used
+                           else estimator.expected_error_cm()),
+        outside_training_range=estimator.outside_training_range(height_cm, weight_kg),
+        photo_used=used, photo_note=r.note, photo_ms=round((time.perf_counter() - start) * 1000))

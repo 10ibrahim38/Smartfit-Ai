@@ -266,7 +266,7 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
         <div class="step">{step}</div>
         <h2>{shot.view === "front" ? "Your front photo" : "Your side photo"}</h2>
         <img class="shot" src={shot.url} alt={`Captured ${shot.view} photo`} />
-        <p class="small">This photo stays on your device for now.</p>
+        <p class="small">This photo is sent once to measure you and is never stored.</p>
         <button class="btn primary" onClick={acceptPhoto}>Use this photo</button>
         <button class="btn secondary" onClick={() => { setShot(null); if (source === "camera") startCamera(); else setPhase("intro"); }}>Retake</button>
       </div>
@@ -333,7 +333,7 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       ) : (
         <button class="linkbtn" onClick={() => { stopCamera(); onSkip(); }}>Skip — size me without a photo</button>
       )}
-      <div class="note">🔒<span>Live video stays on your device. Photos are not sent anywhere in this version.</span></div>
+      <div class="note">🔒<span>Live video stays on your device. Photos are used once to measure you and are never stored.</span></div>
     </div>
   );
 }

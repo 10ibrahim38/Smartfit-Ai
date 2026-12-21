@@ -16,3 +16,5 @@ apps/widget/.cache/
 apps/api/static/dashboard/
 services/measurement/data/
 vite.config.ts.timestamp-*
+services/measurement/model/*.task
+services/measurement/model/*.download
