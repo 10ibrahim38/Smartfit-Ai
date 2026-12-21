@@ -7,12 +7,13 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .cors import WidgetCORSMiddleware
-from .routers import merchant, widget
+from .routers import merchant, size_charts, widget
 from .schemas import PublicConfig
 
-app = FastAPI(title="SmartFit AI API", version="0.1.0")
+app = FastAPI(title="SmartFit AI API", version="0.2.0")
 app.add_middleware(WidgetCORSMiddleware)
 app.include_router(merchant.router)
+app.include_router(size_charts.router)
 app.include_router(widget.router)
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
