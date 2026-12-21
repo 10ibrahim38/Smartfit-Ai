@@ -6,10 +6,12 @@ Cloud Run it is deployed **without** public access (`--no-allow-unauthenticated`
 | Endpoint | Purpose | Story |
 |---|---|---|
 | `POST /v1/estimate` | Chest, waist, hip and shoulder (cm) from height, weight, age range and gender — no photo | BM-07 |
+| `POST /v1/measure` | The same from a front photo (and optional side photo) plus the profile; multipart form | BM-01 |
 | `GET /v1/model` | Model version, training data and measured accuracy | BM-07 |
 | `GET /health` | Health check | — |
 
-Measurements from a photo (BM-01) will be added to this service.
+Photos sent to `/v1/measure` are processed in memory and never stored. How it works, accuracy and limits:
+[ACCURACY.md](ACCURACY.md).
 
 ## Example
 
@@ -40,7 +42,9 @@ and `outside_training_range` (true when the shopper's height or weight is beyond
 ```
 python -m venv .venv
 .venv\Scripts\pip install -r requirements-dev.txt -r requirements-train.txt
-.venv\Scripts\python training\train.py          # retrain (needs data/)
+.venv\Scripts\python training\train.py          # retrain BM-07 (needs data/)
+.venv\Scripts\python training\train_photo.py    # retrain the BM-01 photo models (needs data/)
+.venv\Scripts\python -m app.pose_model           # download the pose model (checked by SHA-256; not in git)
 .venv\Scripts\uvicorn app.main:app --port 8001  # run
 .venv\Scripts\pytest -q                         # quick checks
 ```

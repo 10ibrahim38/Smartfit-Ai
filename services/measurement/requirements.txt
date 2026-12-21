@@ -2,5 +2,8 @@
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 pydantic==2.10.3
+python-multipart==0.0.20
 lightgbm==4.7.0
 numpy==2.5.5
+# BM-01: pose landmarks and body outline (Apache-2.0); brings OpenCV
+mediapipe==1.5.0
