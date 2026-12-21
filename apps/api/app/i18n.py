@@ -31,6 +31,7 @@ NO_CHART_UR = ("اس اسٹور نے ابھی سائز چارٹ شامل نہی�
 
 def reason_main_ur(kind: str, dim: str, value: str, size: str, lo: str, hi: str) -> str:
     """kind: below_chart, above_chart, inside, just_below or just_above."""
+    size = ltr(size)  # keeps labels like 3-4Y or UK 10 in order inside Urdu
     m = f"{DIM_UR[dim]} کی {'اندازاً ' if kind in ('below_chart', 'above_chart') else ''}پیمائش ({value} {CM_UR})"
     rng = f"({ltr(f'{lo}–{hi}')} {CM_UR})"
     return {
@@ -44,6 +45,7 @@ def reason_main_ur(kind: str, dim: str, value: str, size: str, lo: str, hi: str)
 
 
 def reason_other_ur(dim: str, value: str, size: str, lo: str, hi: str, feel: str) -> str:
+    size = ltr(size)  # keeps labels like 3-4Y or UK 10 in order inside Urdu
     return (f"{DIM_UR[dim]} کی پیمائش ({value} {CM_UR}) سائز {size} کی حد ({ltr(f'{lo}–{hi}')} {CM_UR}) سے باہر ہے، "
             f"اس لیے یہ وہاں {FEEL_UR[feel]} محسوس ہو سکتا ہے۔")
 
@@ -53,6 +55,7 @@ def reason_fit_ur(fit: str) -> str:
 
 
 def alternative_ur(size: str, roomier: bool) -> str:
+    size = ltr(size)  # keeps labels like 3-4Y or UK 10 in order inside Urdu
     return (f"آپ {size} کے بھی قریب ہیں — کھلی فٹنگ کے لیے اسے منتخب کریں۔" if roomier
             else f"آپ {size} کے بھی قریب ہیں — جسم کے ساتھ زیادہ فٹ رہنے کے لیے اسے منتخب کریں۔")
 
@@ -100,6 +103,8 @@ ERRORS_UR = {
         "آپ کا سیشن ختم ہو گیا ہے۔ براہِ کرم \u206618+\u2069 کی تصدیق سے دوبارہ شروع کریں۔",
     "Size chart not found for this store.": "اس اسٹور کا یہ سائز چارٹ نہیں ملا۔",
     "No measurements for this visit yet.": "اس وزٹ میں ابھی کوئی پیمائش نہیں ہوئی۔",
+    "Consent missing or expired. Please start again from the 18+ check.":
+        "آپ کی رضامندی کی مدت ختم ہو گئی ہے۔ براہِ کرم \u206618+\u2069 کی تصدیق سے دوبارہ شروع کریں۔",
     "Sizing is busy right now. Please try again in a moment.":
         "اس وقت سائزنگ مصروف ہے۔ براہِ کرم تھوڑی دیر میں دوبارہ کوشش کریں۔",
     "Please send a JPEG, PNG or WebP photo.": "براہِ کرم JPEG، PNG یا WebP تصویر بھیجیں۔",

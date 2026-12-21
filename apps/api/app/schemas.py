@@ -202,6 +202,29 @@ class RecommendationIn(BaseModel):
     chart_id: Optional[uuid.UUID] = None  # from the embed snippet's data-chart; default: the store's first adult chart
 
 
+class KidsRecommendationIn(BaseModel):
+    """WG-07: entered by the parent; no photo. Used for one answer and not stored."""
+    consent_token: str = Field(min_length=1, max_length=64)
+    age_months: int = Field(ge=0, lt=18 * 12)  # under 18
+    height_cm: float = Field(ge=40, le=180)
+    chart_id: Optional[uuid.UUID] = None  # data-chart; used when it is one of the store's kids' charts
+
+
+class KidsWords(BaseModel):
+    reason: str
+    growth_note: Optional[str] = None
+
+
+class KidsRecommendationOut(BaseModel):
+    size: Optional[str]  # None when the store has no kids' chart
+    confidence: Optional[int]
+    confidence_level: Optional[str]
+    reason: str
+    growth_note: Optional[str] = None  # "choose the next size for room to grow"
+    chart_name: Optional[str]
+    texts: dict[str, KidsWords] = {}  # the sentences in English and Urdu (WG-05)
+
+
 class MeasurementsOut(BaseModel):
     chest_cm: float
     waist_cm: float

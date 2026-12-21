@@ -39,8 +39,23 @@ export function createApi(base: string, key: string, lang: () => string = () => 
       if (photos.side) form.append("side", photos.side, "side.jpg");
       return call<Recommendation>("recommendation/photo", form);
     },
+    /** WG-07: a child's size from age and height, entered by the parent. No photo; not stored. */
+    kidsRecommend: (body: { consent_token: string; age_months: number; height_cm: number; chart_id?: string }) =>
+      call<KidsRecommendation>("kids/recommendation", body),
   };
 }
+
+export type KidsWords = { reason: string; growth_note?: string | null };
+/** WG-07 result. size is null when the store has no kids' size chart. */
+export type KidsRecommendation = {
+  size: string | null;
+  confidence: number | null;
+  confidence_level: "High" | "Medium" | "Low" | null;
+  reason: string;
+  growth_note: string | null;
+  chart_name: string | null;
+  texts?: Record<"en" | "ur", KidsWords>;
+};
 
 /** BM-02 result. size is null when the store has no usable size chart (measurements only). */
 export type Recommendation = {

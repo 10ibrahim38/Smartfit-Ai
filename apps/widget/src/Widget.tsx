@@ -1,13 +1,14 @@
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Api, Recommendation } from "./api";
+import type { Api, KidsRecommendation, Recommendation } from "./api";
 import { ApiError } from "./api";
 import { LangContext, ltr, saveLang, STRINGS, useT, type Lang, type Strings } from "./i18n";
 import { clearVisit, loadVisit, saveVisit } from "./visit";
 import { Scan, type Photos } from "./Scan";
-import { ftInToCm, heightError, HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
+import { ftInToCm, heightError, HEIGHT_CM, kidAge, kidHeightError, KID_HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
 
-type Step = "age" | "under18" | "consent" | "profile" | "addPhoto" | "scan" | "result";
-type Mode = "camera" | "upload" | "none"; // how the shopper chose to be measured (PID2)
+type Step = "age" | "under18" | "consent" | "profile" | "addPhoto" | "scan" | "result" | "kids" | "kidsResult";
+// how the shopper chose to be measured (PID2); "kids": a parent sizing their child, no photo (WG-07)
+type Mode = "camera" | "upload" | "none" | "kids";
 type Props = {
   api: Api; base: string; storeKey: string; storeName: string; policyVersion: string; floating: boolean;
   chartId?: string; lang: Lang; onLang: (l: Lang) => void;
@@ -29,9 +30,11 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
   // WG-06: this page's result for a shopper already sized earlier in the visit (shown without a new request)
   const [known, setKnown] = useState<Recommendation | null>(null);
   const [fromVisit, setFromVisit] = useState(false);
+  const [kidsRec, setKidsRec] = useState<KidsRecommendation | null>(null); // WG-07: in memory only
 
   const start = () => {
-    setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setFromVisit(false); setOpen(true);
+    setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setFromVisit(false); setKidsRec(null);
+    setOpen(true);
   };
   const forget = () => { clearVisit(storeKey); setKnown(null); };
   const launch = () => {
@@ -39,7 +42,7 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
     setStep("result"); setRun((r) => r + 1); setOpen(true);
   };
   const restart = () => { forget(); start(); };
-  const total = mode === "none" ? 3 : 4; // the scan is an extra step
+  const total = mode === "none" || mode === "kids" ? 3 : 4; // the scan is an extra step
   const lost = (msg: string) => { forget(); setToken(null); setNotice(msg); setStep("age"); };
   const close = () => { setOpen(false); setNotice(null); };
   const switchLang = () => { const next: Lang = lang === "en" ? "ur" : "en"; saveLang(next); onLang(next); };
@@ -106,7 +109,7 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
               <Consent mode={mode} onMode={setMode} onAccept={async () => {
                 const res = await api.consent(policyVersion);
                 setToken(res.consent_token);
-                setStep("profile");
+                setStep(mode === "kids" ? "kids" : "profile");
               }} />
             )}
             {step === "profile" && token && (
@@ -114,8 +117,16 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
                 onSaved={(id) => { setSessionId(id); if (mode === "none") toResult(); else setStep("scan"); }}
                 onConsentLost={lost} />
             )}
+            {step === "kids" && token && (
+              <KidsForm api={api} token={token} chartId={chartId} step={t.stepOf(2, 3)}
+                onResult={(r) => { setKidsRec(r); setStep("kidsResult"); }} onConsentLost={lost} />
+            )}
+            {step === "kidsResult" && kidsRec && (
+              <KidsResult rec={kidsRec} step={t.stepOf(3, 3)} onClose={close}
+                onAnother={() => { setKidsRec(null); setStep("kids"); }} onRestart={start} />
+            )}
             {step === "addPhoto" && <AddPhoto onAgree={() => { setMode("camera"); setStep("scan"); }} onBack={() => setStep("result")} />}
-            {step === "scan" && mode !== "none" && (
+            {step === "scan" && (mode === "camera" || mode === "upload") && (
               <Scan base={base} mode={mode} step={t.stepOf(3, total)}
                 onDone={(p) => { setPhotos(p); toResult(); }}
                 onSkip={() => { setMode("none"); toResult(); }} />
@@ -177,25 +188,23 @@ function Consent({ mode, onMode, onAccept }: { mode: Mode; onMode: (m: Mode) => 
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const opts: [Mode | null, string[]][] = [["camera", t.optCamera], ["upload", t.optUpload], ["none", t.optNone], [null, t.optKids]];
-  const photo = mode !== "none";
+  const opts: [Mode, string[]][] = [["camera", t.optCamera], ["upload", t.optUpload], ["none", t.optNone], ["kids", t.optKids]];
+  const photo = mode === "camera" || mode === "upload";
+  const kids = mode === "kids";
   return (
     <div>
       <div class="step">{t.stepOf(1, photo ? 4 : 3)}</div>
       <h2>{t.consentTitle}</h2>
       <p>{t.consentIntro}</p>
       <div role="radiogroup" aria-label={t.howToMeasure}>
-        {opts.map(([m, [title, sub]]) => m ? (
+        {opts.map(([m, [title, sub]]) => (
           <button type="button" role="radio" aria-checked={mode === m} class={`opt ${mode === m ? "on" : ""}`} onClick={() => onMode(m)}>
             <span class="radio" /><div><b>{title}</b><span>{sub}</span></div>
           </button>
-        ) : (
-          <div class="opt off" aria-disabled="true">
-            <span class="radio" /><div><b>{title}</b><span>{sub}</span></div><span class="tag">{t.comingSoon}</span>
-          </div>
         ))}
       </div>
-      <Agree checked={agreed} onChange={setAgreed} text={t.agree(photo)} small={photo ? `${t.agreeSmall} ${t.agreeSmallPhoto}` : t.agreeSmall} />
+      <Agree checked={agreed} onChange={setAgreed} text={kids ? t.agreeKids : t.agree(photo)}
+        small={kids ? t.agreeKidsSmall : photo ? `${t.agreeSmall} ${t.agreeSmallPhoto}` : t.agreeSmall} />
       {error && <div class="alert" role="alert">{error}</div>}
       <button class="btn primary" disabled={!agreed || busy} onClick={async () => {
         setBusy(true); setError(null);
@@ -320,6 +329,112 @@ function Profile({ api, token, step, onSaved, onConsentLost }: {
   );
 }
 
+/** WG-07: the parent gives the child's age and height. Nothing is kept after the answer; no photo. */
+function KidsForm({ api, token, chartId, step, onResult, onConsentLost }: {
+  api: Api; token: string; chartId?: string; step: string;
+  onResult: (r: KidsRecommendation) => void; onConsentLost: (msg: string) => void;
+}) {
+  const t = useT();
+  const [metric, setMetric] = useState(true);
+  const [years, setYears] = useState(""); const [months, setMonths] = useState("");
+  const [cm, setCm] = useState(""); const [ft, setFt] = useState(""); const [inch, setInch] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const age = kidAge(num(years), num(months));
+  const heightCm = metric ? num(cm) : (num(ft) === null && num(inch) === null ? null : ftInToCm(num(ft) ?? 0, num(inch) ?? 0));
+  const h = kidHeightError(heightCm);
+  const ageErr = "error" in age ? (age.error === "missing" ? t.childAgeMissing : t.childAgeRange) : null;
+  const heightErr = h === "missing" ? t.kidHeightMissing : h === "range" ? t.kidHeightRange : null;
+
+  async function submit(e: Event) {
+    e.preventDefault();
+    setTried(true); setError(null);
+    if (ageErr || heightErr || "error" in age) return;
+    setBusy(true);
+    try {
+      onResult(await api.kidsRecommend({
+        consent_token: token, age_months: age.months,
+        height_cm: toApi(heightCm!, KID_HEIGHT_CM.min, KID_HEIGHT_CM.max), ...(chartId ? { chart_id: chartId } : {}),
+      }));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) onConsentLost(t.consentExpired);
+      else { setError(errorText(t, err)); setBusy(false); }
+    }
+  }
+
+  const field = (v: string, set: (s: string) => void, unit: string, label: string, bad: boolean, whole = false) => (
+    <div class={`inp ${bad ? "bad" : ""}`}>
+      <input inputMode={whole ? "numeric" : "decimal"} dir="ltr" aria-label={label} value={v}
+        onInput={(e) => set((e.target as HTMLInputElement).value.replace(whole ? /[^0-9]/g : /[^0-9.]/g, ""))} />
+      <em>{unit}</em>
+    </div>
+  );
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <div class="step">{step}</div>
+      <h2>{t.kidsTitle}</h2>
+      <p>{t.kidsIntro}</p>
+      <label class="f">{t.childAge}</label>
+      <div class="row">
+        {field(years, setYears, t.years, `${t.childAge} (${t.years})`, tried && !!ageErr, true)}
+        {field(months, setMonths, t.months, `${t.childAge} (${t.months})`, tried && !!ageErr, true)}
+      </div>
+      {tried && ageErr && <div class="err">{ageErr}</div>}
+      <label class="f">{t.childHeight}</label>
+      <div class="seg" role="group" aria-label={t.units}>
+        <button type="button" class={metric ? "on" : ""} onClick={() => setMetric(true)}>{t.cm}</button>
+        <button type="button" class={!metric ? "on" : ""} onClick={() => setMetric(false)}>{`${t.ft} · ${t.inch}`}</button>
+      </div>
+      <div class="row">
+        {metric ? field(cm, setCm, t.cm, t.heightCmAria, tried && !!heightErr)
+          : <>{field(ft, setFt, t.ft, t.heightFtAria, tried && !!heightErr)}{field(inch, setInch, t.inch, t.heightInAria, tried && !!heightErr)}</>}
+      </div>
+      {tried && heightErr && <div class="err">{heightErr}</div>}
+      {error && <div class="alert" role="alert">{error}</div>}
+      <button class="btn primary" type="submit" disabled={busy}>{busy ? t.saving : t.findChildSize}</button>
+      <div class="note">🔒<span>{t.agreeKidsSmall}</span></div>
+    </form>
+  );
+}
+
+/** WG-07 result: the child's size, confidence, reason and an optional growing-room tip. */
+function KidsResult({ rec, step, onClose, onAnother, onRestart }: {
+  rec: KidsRecommendation; step: string; onClose: () => void; onAnother: () => void; onRestart: () => void;
+}) {
+  const { t, lang } = useContext(LangContext);
+  const words = rec.texts?.[lang] ?? rec;
+  return (
+    <div role="status" aria-live="polite">
+      <div class="step">{step}</div>
+      <h2>{t.childSize}</h2>
+      {rec.size ? (
+        <div class="result">
+          <div class={`size ${rec.size.length > 3 ? "long" : ""}`} dir="ltr" aria-label={t.recommendedAria(rec.size)}>{rec.size}</div>
+          <div class="why">
+            <b>{t.recommended}</b>
+            <div class="pills">
+              <span class={`pill ${(rec.confidence_level ?? "").toLowerCase()}`}>
+                {t.confidence(rec.confidence_level ? t.levels[rec.confidence_level] : "", rec.confidence ?? 0)}
+              </span>
+            </div>
+            <p>{words.reason}</p>
+            {words.growth_note && <p class="alt">{words.growth_note}</p>}
+          </div>
+        </div>
+      ) : (
+        <div class="note">📏<span>{words.reason}</span></div>
+      )}
+      <p class="small">{t.kidsNoPhoto}</p>
+      <button class="btn primary" onClick={onClose}>{rec.size ? t.backWithSize(rec.size) : t.backToProduct}</button>
+      <button class="btn secondary" onClick={onAnother}>{t.sizeAnotherChild}</button>
+      <button class="linkbtn" onClick={onRestart}>{t.startOver}</button>
+    </div>
+  );
+}
+
 /** How the measurements were made, for the line under the tiles. */
 function methodText(t: Strings, rec: Recommendation, note: string | null, photoCount: number): string {
   const acc = ` ${t.accuracy(rec.typical_error_cm)}`;
@@ -392,7 +507,7 @@ function Result({ api, token, sessionId, chartId, step, initial, fromVisit, phot
       {fromVisit && <p class="small">{t.fromVisit}</p>}
       {rec.size ? (
         <div class="result">
-          <div class="size" dir="ltr" aria-label={t.recommendedAria(rec.size)}>{rec.size}</div>
+          <div class={`size ${rec.size.length > 3 ? "long" : ""}`} dir="ltr" aria-label={t.recommendedAria(rec.size)}>{rec.size}</div>
           <div class="why">
             <b>{t.recommended}</b>
             <div class="pills">
