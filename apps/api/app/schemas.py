@@ -8,9 +8,12 @@ from pydantic import BaseModel, Field, field_validator
 from . import config
 from .models import (
     AgeBracket,
+    ChartType,
+    FabricStretch,
     FitPreference,
     Gender,
     KeyType,
+    MeasureUnit,
     PlatformType,
     StoreStatus,
 )
@@ -109,6 +112,79 @@ class SessionIn(BaseModel):
 
 class SessionOut(BaseModel):
     session_id: uuid.UUID
+
+
+class SizeChartRowIn(BaseModel):
+    """Lengths in the chart's `unit` (cm or inches); ages in years."""
+    label: str = Field(min_length=1, max_length=20)
+    chest_min: Optional[float] = Field(default=None, ge=0)
+    chest_max: Optional[float] = Field(default=None, ge=0)
+    waist_min: Optional[float] = Field(default=None, ge=0)
+    waist_max: Optional[float] = Field(default=None, ge=0)
+    hip_min: Optional[float] = Field(default=None, ge=0)
+    hip_max: Optional[float] = Field(default=None, ge=0)
+    shoulder_min: Optional[float] = Field(default=None, ge=0)
+    shoulder_max: Optional[float] = Field(default=None, ge=0)
+    length: Optional[float] = Field(default=None, ge=0)
+    age_min: Optional[float] = Field(default=None, ge=0)
+    age_max: Optional[float] = Field(default=None, ge=0)
+    height_min: Optional[float] = Field(default=None, ge=0)
+    height_max: Optional[float] = Field(default=None, ge=0)
+
+    @field_validator("label")
+    @classmethod
+    def label_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Every size needs a label")
+        return v
+
+
+class SizeChartIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    chart_type: ChartType
+    unit: MeasureUnit = MeasureUnit.CM
+    fabric_stretch: FabricStretch = FabricStretch.LOW
+    ease: float = Field(default=0, ge=0, le=10)  # in `unit`
+    rows: List[SizeChartRowIn] = Field(min_length=1, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def name_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Chart name is required")
+        return v
+
+
+class SizeChartRowOut(BaseModel):
+    """All lengths in cm."""
+    label: str
+    chest_min: Optional[float]
+    chest_max: Optional[float]
+    waist_min: Optional[float]
+    waist_max: Optional[float]
+    hip_min: Optional[float]
+    hip_max: Optional[float]
+    shoulder_min: Optional[float]
+    shoulder_max: Optional[float]
+    length_cm: Optional[float]
+    age_min: Optional[float]
+    age_max: Optional[float]
+    height_min: Optional[float]
+    height_max: Optional[float]
+
+
+class SizeChartOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    chart_type: ChartType
+    unit: MeasureUnit
+    fabric_stretch: FabricStretch
+    ease_cm: float
+    rows: List[SizeChartRowOut]
+    created_at: datetime
+    updated_at: datetime
 
 
 class PublicConfig(BaseModel):
