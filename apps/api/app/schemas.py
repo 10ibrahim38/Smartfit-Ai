@@ -71,10 +71,18 @@ class KeyOut(BaseModel):
     key_prefix: str
     created_at: datetime
     revoked_at: Optional[datetime]
+    expires_at: Optional[datetime] = None  # AM-07: end of the grace period after a rotation
+    status: str = "active"  # active / expiring / expired / revoked
 
 
 class KeyCreated(KeyOut):
     raw_key: str  # shown once
+
+
+class KeyRotated(KeyCreated):
+    """The new key (raw value shown once) and when the old one stops working."""
+    old_key_id: uuid.UUID
+    old_key_expires_at: datetime
 
 
 class DomainIn(BaseModel):
