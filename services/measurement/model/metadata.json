@@ -1,0 +1,110 @@
+{
+  "model_version": "bm07-tabular-2026-12-21",
+  "method": "LightGBM regression per measurement; inputs: height, weight, BMI, age-range midpoint, gender",
+  "features": [
+    "height_cm",
+    "weight_kg",
+    "bmi",
+    "age",
+    "is_female"
+  ],
+  "dataset": "ANSUR II public release (US Army, 2012)",
+  "train_people": 4854,
+  "test_people": 1214,
+  "age_midpoints": {
+    "18-24": 21.0,
+    "25-34": 29.5,
+    "35-44": 39.5,
+    "45-54": 49.5,
+    "55+": 57.0
+  },
+  "training_range": {
+    "height_cm": [
+      140.9,
+      199.3
+    ],
+    "weight_kg": [
+      35.8,
+      144.2
+    ]
+  },
+  "accuracy_on_test_people": {
+    "chest": {
+      "mae_cm": 2.73,
+      "p90_cm": 5.78,
+      "within_3cm_pct": 62.5,
+      "baseline_linear_mae_cm": 2.72,
+      "by_gender": {
+        "FEMALE": {
+          "mae_cm": 3.3,
+          "p90_cm": 6.65,
+          "within_3cm_pct": 52.4
+        },
+        "MALE": {
+          "mae_cm": 2.45,
+          "p90_cm": 4.99,
+          "within_3cm_pct": 67.4
+        }
+      }
+    },
+    "waist": {
+      "mae_cm": 3.33,
+      "p90_cm": 6.81,
+      "within_3cm_pct": 54.7,
+      "baseline_linear_mae_cm": 3.33,
+      "by_gender": {
+        "FEMALE": {
+          "mae_cm": 3.76,
+          "p90_cm": 7.55,
+          "within_3cm_pct": 50.4
+        },
+        "MALE": {
+          "mae_cm": 3.12,
+          "p90_cm": 6.51,
+          "within_3cm_pct": 56.8
+        }
+      }
+    },
+    "hip": {
+      "mae_cm": 2.05,
+      "p90_cm": 4.22,
+      "within_3cm_pct": 75.0,
+      "baseline_linear_mae_cm": 2.07,
+      "by_gender": {
+        "FEMALE": {
+          "mae_cm": 2.37,
+          "p90_cm": 4.61,
+          "within_3cm_pct": 67.5
+        },
+        "MALE": {
+          "mae_cm": 1.9,
+          "p90_cm": 3.97,
+          "within_3cm_pct": 78.6
+        }
+      }
+    },
+    "shoulder": {
+      "mae_cm": 1.14,
+      "p90_cm": 2.37,
+      "within_3cm_pct": 96.0,
+      "baseline_linear_mae_cm": 1.14,
+      "by_gender": {
+        "FEMALE": {
+          "mae_cm": 1.18,
+          "p90_cm": 2.43,
+          "within_3cm_pct": 95.5
+        },
+        "MALE": {
+          "mae_cm": 1.12,
+          "p90_cm": 2.33,
+          "within_3cm_pct": 96.2
+        }
+      }
+    }
+  },
+  "notes": [
+    "ANSUR II measures US soldiers; it is not a South Asian sample, so errors for our shoppers may be larger than shown here until we can validate on local data.",
+    "'shoulder' is biacromial breadth (shoulder bone to shoulder bone).",
+    "'waist' is ANSUR II waist circumference at the navel (omphalion). Brand size charts often use the natural (narrowest) waist, which is smaller, so size matching (BM-02) must allow for this."
+  ]
+}

@@ -11,4 +11,5 @@ out/
 .env
 apps/api/static/widget.js
 apps/api/static/dashboard/
+services/measurement/data/
 vite.config.ts.timestamp-*

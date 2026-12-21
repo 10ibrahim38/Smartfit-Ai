@@ -3,6 +3,8 @@
 **/.next
 **/out
 **/__pycache__
+**/.venv
+services/measurement/data
 **/*.db
 **/.pytest_cache
 apps/api/static/widget.js
