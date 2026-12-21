@@ -1,0 +1,6 @@
+# Runtime (the service only loads the saved models; training needs requirements-train.txt)
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+lightgbm==4.7.0
+numpy==2.5.5
