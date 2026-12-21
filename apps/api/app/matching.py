@@ -8,7 +8,9 @@ How a size is chosen
    likely the shopper's true measurement falls inside that size's range, per measurement, and combine them
    (chest and hip count most; waist counts less because the model's waist is measured at the navel while
    brand charts usually use the natural waist).
-4. The most likely size wins. Confidence is that size's share of the total likelihood across all sizes.
+4. The most likely size wins. Confidence is the lower of (a) that size's share of the total likelihood across all
+   sizes (how clearly it wins) and (b) the chance that it really fits on every measurement. (b) matters at the ends
+   of a chart: the largest size always "wins" for a shopper bigger than the chart, but it may not fit them.
 
 The constants below are design choices for this sprint, not measured facts; tune them with real shopper feedback.
 """
@@ -65,26 +67,27 @@ def match_size(measurements: Dict[str, float], errors_cm: Dict[str, float], rows
     total_w = sum(WEIGHT[d] for d in dims)
     last = len(rows) - 1
 
-    scores: List[float] = []
-    for i, row in enumerate(rows):
+    def likelihood(i: int, open_ends: bool) -> float:
         log_sum = 0.0
         for d in dims:
-            lo, hi = _range(row, d)
-            # The smallest size also fits anyone smaller, the largest anyone larger.
-            p_lo = 0.0 if i == 0 else _phi((lo - eff[d]) / sd[d])
-            p_hi = 1.0 if i == last else _phi((hi + allow - eff[d]) / sd[d])
+            lo, hi = _range(rows[i], d)
+            # For choosing, the smallest size also covers anyone smaller and the largest anyone larger.
+            p_lo = 0.0 if open_ends and i == 0 else _phi((lo - eff[d]) / sd[d])
+            p_hi = 1.0 if open_ends and i == last else _phi((hi + allow - eff[d]) / sd[d])
             log_sum += WEIGHT[d] * math.log(max(p_hi - p_lo, 1e-9))
-        scores.append(math.exp(log_sum / total_w))
+        return math.exp(log_sum / total_w)
 
+    scores = [likelihood(i, open_ends=True) for i in range(len(rows))]
     best = max(range(len(rows)), key=lambda i: scores[i])
     share = scores[best] / sum(scores)
-    confidence = max(1, min(99, round(share * 100)))
+    fits = likelihood(best, open_ends=False)  # chance the chosen size really fits (weighted across measurements)
+    confidence = max(1, min(99, round(min(share, fits) * 100)))
 
     main = max(dims, key=lambda d: WEIGHT[d])
     lo0, _ = _range(rows[0], main)
     _, hi_last = _range(rows[-1], main)
-    below_chart = eff[main] < lo0 - sd[main]
-    above_chart = eff[main] > hi_last + allow + sd[main]
+    below_chart = best == 0 and eff[main] < lo0
+    above_chart = best == last and eff[main] > hi_last + allow
     if outside_training_range:
         confidence = min(confidence, CAP_OUTSIDE_TRAINING)
     if below_chart or above_chart:
