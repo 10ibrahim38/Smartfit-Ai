@@ -1,7 +1,7 @@
 "use client";
 /** PID7 — Merchant sign-in and account creation (AM-01, decision table DT1). */
 import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, homeFor, type Me } from "@/lib/api";
 import { authMessage, createAccount, publicConfig, signIn, signOut, watchUser } from "@/lib/auth";
 
 type Mode = "signin" | "create" | "finish";
@@ -17,12 +17,12 @@ export default function SignInPage() {
 
   useEffect(() => { publicConfig().then((c) => setDevMode(c.auth_mode === "dev")).catch(() => {}); }, []);
 
-  // A signed-in user who already has a merchant record goes straight to the dashboard.
+  // A signed-in owner or staff member goes straight to the dashboard (staff: to Size charts, AM-06).
   useEffect(() => {
     let stop = () => {};
     watchUser(async (u) => {
       if (!u) return;
-      try { await api("/v1/merchants/me"); window.location.replace("/dashboard/"); }
+      try { window.location.replace(homeFor(await api<Me>("/v1/me"))); }
       catch (e) { if (e instanceof ApiError && e.status === 404) setMode("finish"); }
     }).then((s) => (stop = s));
     return () => stop();
@@ -40,7 +40,7 @@ export default function SignInPage() {
     try {
       if (mode === "signin") {
         await signIn(email, password);
-        try { await api("/v1/merchants/me"); window.location.replace("/dashboard/"); }
+        try { window.location.replace(homeFor(await api<Me>("/v1/me"))); }
         catch (err) { if (err instanceof ApiError && err.status === 404) { setMode("finish"); setBusy(false); return; } throw err; }
       } else {
         if (mode === "create") await createAccount(email, password);
