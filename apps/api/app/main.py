@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from . import config, measurement_client
 from .cors import WidgetCORSMiddleware
 from .ratelimit import RateLimitMiddleware
-from .routers import merchant, recommendation, size_charts, widget
+from .routers import merchant, recommendation, size_charts, team, widget
 from .schemas import PublicConfig
 
 
@@ -26,6 +26,7 @@ app.add_middleware(RateLimitMiddleware)
 app.add_middleware(WidgetCORSMiddleware)
 app.include_router(merchant.router)
 app.include_router(size_charts.router)
+app.include_router(team.router)
 app.include_router(widget.router)
 app.include_router(recommendation.router)
 

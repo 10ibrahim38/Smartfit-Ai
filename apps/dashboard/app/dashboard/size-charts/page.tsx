@@ -1,9 +1,9 @@
 "use client";
 /** PID11 — Size Chart Editor (PC-03): adult (XS–XXL) and kids' charts, edited in cm or inches. */
 import { useCallback, useEffect, useState } from "react";
-import Shell from "@/components/Shell";
+import Shell, { useMerchant } from "@/components/Shell";
 import ConnectStore from "@/components/ConnectStore";
-import { api, ApiError, fmtDate, type ChartType, type Overview, type SizeChart, type Stretch, type Unit } from "@/lib/api";
+import { api, ApiError, fmtDate, type ChartType, type SizeChart, type Stretch, type Unit } from "@/lib/api";
 import {
   blankRow, COL_LABEL, fromChart, newDraft, OPTIONAL_COLS, RANGE_COLS, switchUnit, toBody, unitLabel,
   type Col, type Draft, type DraftRow,
@@ -14,7 +14,7 @@ export default function SizeChartsPage() {
 }
 
 function SizeChartsBody() {
-  const [ov, setOv] = useState<Overview | null>(null);
+  const store = useMerchant().store; // AM-06: the owner's store, or the store a merchandiser works for
   const [charts, setCharts] = useState<SizeChart[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,18 +22,15 @@ function SizeChartsBody() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (selectId?: string | null) => {
-    const o = await api<Overview>("/v1/stores/overview");
-    setOv(o);
-    if (!o.store) return;
-    const list = await api<SizeChart[]>(`/v1/stores/${o.store.id}/size-charts`);
+    if (!store) return;
+    const list = await api<SizeChart[]>(`/v1/stores/${store.id}/size-charts`);
     setCharts(list);
     const pick = list.find((c) => c.id === selectId) ?? list[0];
     setDraft(pick ? fromChart(pick) : newDraft("ADULT"));
-  }, []);
+  }, [store]);
   useEffect(() => { load(); }, [load]);
 
-  if (!ov || (ov.store && !draft)) return <div className="center">Loading…</div>;
-  const store = ov.store;
+  if (store && !draft) return <div className="center">Loading…</div>;
 
   const edit = (patch: Partial<Draft>) => { setDraft((d) => (d ? { ...d, ...patch } : d)); setSaved(null); };
   const open = (d: Draft) => { setDraft(d); setError(null); setSaved(null); };
@@ -79,7 +76,7 @@ function SizeChartsBody() {
         )}
       </div>
 
-      {!store ? <ConnectStore onDone={() => load()} /> : draft && (
+      {!store ? <ConnectStore onDone={() => window.location.reload()} /> : draft && (
         <div className="charts">
           <aside className="card chartlist">
             <h3>Your charts</h3>

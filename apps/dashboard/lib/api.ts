@@ -34,6 +34,12 @@ export type Key = {
 };
 export type Domain = { id: string; origin: string; added_at: string };
 export type Merchant = { id: string; business_name: string; email: string; created_at: string };
+/** AM-06: who is signed in — the store owner or a merchandiser (size charts only). */
+export type Role = "OWNER" | "MERCHANDISER";
+export type Me = { email: string; role: Role; business_name: string; store: Store | null };
+export type Invite = { id: string; email: string; role: Role; created_at: string; expires_at: string; status: "pending" | "expired" };
+export type Member = { id: string; email: string; role: Role; added_at: string };
+export const homeFor = (me: Me) => (me.role === "OWNER" ? "/dashboard/" : "/dashboard/size-charts/");
 
 export type ChartType = "ADULT" | "KIDS";
 export type Unit = "CM" | "IN";

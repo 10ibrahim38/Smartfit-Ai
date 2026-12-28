@@ -10,6 +10,7 @@ from . import config
 class FirebaseUser:
     uid: str
     email: str
+    email_verified: bool = True  # AM-06: invites are only accepted by an account whose email is verified
 
 
 _firebase_ready = False
@@ -28,7 +29,8 @@ def _verify_with_firebase(token: str) -> FirebaseUser:
         decoded = fb_auth.verify_id_token(token)
     except Exception as err:  # expired, tampered or wrong project
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired sign-in. Please sign in again.") from err
-    return FirebaseUser(uid=decoded["uid"], email=decoded.get("email", ""))
+    return FirebaseUser(uid=decoded["uid"], email=decoded.get("email", ""),
+                        email_verified=bool(decoded.get("email_verified", False)))
 
 
 def _verify_dev(token: str) -> FirebaseUser:

@@ -1,4 +1,5 @@
-"""Merchant dashboard API — stories AM-01, AM-02, AM-03, AM-07."""
+"""Merchant dashboard API — stories AM-01, AM-02, AM-03, AM-07. Every endpoint here is for the store owner only
+(AM-06: a staff member gets 403)."""
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
@@ -10,7 +11,7 @@ from sqlmodel import Session, col, func, select
 from .. import config
 from ..auth import FirebaseUser, current_user
 from ..db import get_session
-from ..models import AllowedDomain, ApiKey, KeyType, Merchant, ShopperSession, Store
+from ..models import AllowedDomain, ApiKey, KeyType, Merchant, ShopperSession, Store, StoreMember
 from ..schemas import (
     DomainIn,
     DomainOut,
@@ -27,13 +28,24 @@ from ..schemas import (
 from ..security import as_utc, generate_key, key_status, normalize_origin
 
 router = APIRouter(prefix="/v1", tags=["merchant"])
+OWNER_ONLY = "Only the store owner can do this."
 
 
 def current_merchant(user: FirebaseUser = Depends(current_user), db: Session = Depends(get_session)) -> Merchant:
     merchant = db.exec(select(Merchant).where(Merchant.firebase_uid == user.uid)).first()
     if merchant is None:
+        if db.exec(select(StoreMember).where(StoreMember.firebase_uid == user.uid)).first():
+            raise HTTPException(status.HTTP_403_FORBIDDEN, OWNER_ONLY)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Merchant account not registered.")
     return merchant
+
+
+def public_base(request: Request) -> str:
+    """This service's public address (https behind Cloud Run's proxy)."""
+    base = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https":
+        base = base.replace("http://", "https://", 1)
+    return base
 
 
 def owned_store(store_id: uuid.UUID, merchant: Merchant, db: Session) -> Store:
@@ -48,6 +60,8 @@ def owned_store(store_id: uuid.UUID, merchant: Merchant, db: Session) -> Store:
 def register_merchant(body: RegisterIn, user: FirebaseUser = Depends(current_user), db: Session = Depends(get_session)):
     if db.exec(select(Merchant).where(Merchant.firebase_uid == user.uid)).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "This account is already registered.")
+    if db.exec(select(StoreMember).where(StoreMember.firebase_uid == user.uid)).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "This account is already staff of a store.")
     merchant = Merchant(firebase_uid=user.uid, business_name=body.business_name, email=user.email)
     db.add(merchant)
     db.commit()
@@ -211,9 +225,7 @@ def overview(request: Request, merchant: Merchant = Depends(current_merchant), d
     all_keys = db.exec(select(ApiKey).where(ApiKey.store_id == store.id).order_by(col(ApiKey.created_at))).all()
     keys = [k for k in all_keys if key_status(k.revoked_at, k.expires_at) in ("active", "expiring")]
     domains = db.exec(select(func.count()).select_from(AllowedDomain).where(AllowedDomain.store_id == store.id)).one()
-    base = str(request.base_url).rstrip("/")
-    if request.headers.get("x-forwarded-proto") == "https":
-        base = base.replace("http://", "https://", 1)
+    base = public_base(request)
     key_hint = f"{keys[-1].key_prefix}…" if keys else "YOUR_PUBLISHABLE_KEY"
     snippet = f'<script async src="{base}/widget.js" data-key="{key_hint}"></script>'
     return StoreOverview(store=StoreOut(**store.model_dump()), embed_snippet=snippet, quota_used=used,
