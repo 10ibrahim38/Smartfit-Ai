@@ -36,7 +36,7 @@ def group(path: str) -> str:
         return "config"
     if rest == "recommendation/photo":
         return "photo"
-    if rest in ("recommendation", "recommendation/again"):
+    if rest in ("recommendation", "recommendation/again", "kids/recommendation"):
         return "recommend"
     return "profile"  # consent, sessions and anything added later
 

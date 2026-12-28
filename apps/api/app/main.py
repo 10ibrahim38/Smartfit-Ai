@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import config, i18n, measurement_client
 from .cors import WidgetCORSMiddleware
 from .ratelimit import RateLimitMiddleware
-from .routers import merchant, recommendation, size_charts, team, widget
+from .routers import kids, merchant, recommendation, size_charts, team, widget
 from .schemas import PublicConfig
 
 
@@ -42,6 +42,7 @@ app.include_router(size_charts.router)
 app.include_router(team.router)
 app.include_router(widget.router)
 app.include_router(recommendation.router)
+app.include_router(kids.router)
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 

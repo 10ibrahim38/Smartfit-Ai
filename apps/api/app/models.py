@@ -198,6 +198,20 @@ class SizeRecommendation(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now)
 
 
+class KidsRecommendation(SQLModel, table=True):
+    """WG-07: one kids' size shown to a parent. Only the answer is kept, for the merchant's counts: the child's
+    age and height are used for that one answer and never stored."""
+    __tablename__ = "kids_recommendations"
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    store_id: uuid.UUID = Field(foreign_key="stores.id", index=True)
+    consent_id: uuid.UUID = Field(foreign_key="consent_records.id", index=True)
+    chart_id: Optional[uuid.UUID] = None
+    chart_name: Optional[str] = Field(default=None, max_length=120)
+    size_label: Optional[str] = Field(default=None, max_length=20)  # None when the store has no kids' chart
+    confidence: Optional[int] = None
+    created_at: datetime = Field(default_factory=now)
+
+
 class RateLimitCounter(SQLModel, table=True):
     """NFR-05: requests counted per bucket (e.g. "ip:photo:203.0.113.5" or "key:photo:pk_test_1a2b3c4d") per
     one-minute window. Rows older than a few minutes are deleted; nothing here identifies a shopper by name."""

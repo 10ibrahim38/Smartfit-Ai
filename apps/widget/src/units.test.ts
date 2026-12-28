@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ftInToCm, heightError, lbToKg, toApi, weightError } from "./units";
+import { ftInToCm, heightError, kidAge, kidHeightError, lbToKg, toApi, weightError } from "./units";
 
 describe("Fit Profile boundaries (TID16, TID17)", () => {
   it("accepts the lower and upper boundaries", () => {
@@ -31,5 +31,19 @@ describe("Fit Profile boundaries (TID16, TID17)", () => {
     expect(heightError(null)).toBe("missing");
     expect(weightError(Number.NaN)).toBe("missing");
     expect(heightError(119)).toBe("range");
+  });
+});
+
+describe("child's age and height (WG-07)", () => {
+  it("accepts babies to 17 years and heights 40–180 cm", () => {
+    expect(kidAge(0, 5)).toEqual({ months: 5 });
+    expect(kidAge(3, null)).toEqual({ months: 36 });
+    expect(kidAge(17, 11)).toEqual({ months: 215 });
+    expect(kidAge(null, 4)).toEqual({ error: "missing" });
+    expect(kidAge(18, 0)).toEqual({ error: "range" });
+    expect(kidAge(3, 12)).toEqual({ error: "range" });
+    expect(kidHeightError(40)).toBeNull();
+    expect(kidHeightError(181)).toBe("range");
+    expect(kidHeightError(null)).toBe("missing");
   });
 });

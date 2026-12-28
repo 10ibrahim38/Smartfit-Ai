@@ -20,6 +20,23 @@ export function weightError(kg: number | null): FieldError {
   return null;
 }
 
+/** WG-07: a child's height and age (entered by the parent). */
+export const KID_HEIGHT_CM = { min: 40, max: 180 };
+
+export function kidHeightError(cm: number | null): FieldError {
+  if (cm === null || Number.isNaN(cm)) return "missing";
+  if (cm < KID_HEIGHT_CM.min || cm > KID_HEIGHT_CM.max) return "range";
+  return null;
+}
+
+/** Total age in months, or the problem: years are needed (0 for babies); under 18 only; months 0–11. */
+export function kidAge(years: number | null, months: number | null): { months: number } | { error: Exclude<FieldError, null> } {
+  if (years === null || Number.isNaN(years)) return { error: "missing" };
+  const m = months ?? 0;
+  if (!Number.isInteger(years) || years < 0 || years > 17 || !Number.isInteger(m) || m < 0 || m > 11) return { error: "range" };
+  return { months: years * 12 + m };
+}
+
 /** API values keep one decimal and are clamped so a value that passed the check never fails on the server. */
 export function toApi(value: number, min: number, max: number): number {
   const r = Math.round(value * 10) / 10;
