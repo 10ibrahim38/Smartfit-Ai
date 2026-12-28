@@ -93,6 +93,8 @@ class ApiKey(SQLModel, table=True):
     key_hash: str = Field(max_length=64)
     created_at: datetime = Field(default_factory=now)
     revoked_at: Optional[datetime] = None
+    # AM-07: set when the key is rotated; the old key keeps working until then so the store has no downtime.
+    expires_at: Optional[datetime] = None
 
 
 class AllowedDomain(SQLModel, table=True):

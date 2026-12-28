@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import secrets
+from datetime import datetime, timezone
 from typing import Optional, Tuple
 from urllib.parse import urlsplit
 
@@ -36,3 +37,19 @@ def normalize_origin(value: str) -> Optional[str]:
     if "." not in host and host != "localhost":
         return None
     return f"{parts.scheme}://{host}" + (f":{parts.port}" if parts.port else "")
+
+
+# ---------------------------------------------------------------- AM-07 key status
+def as_utc(dt: datetime) -> datetime:
+    """SQLite and PostgreSQL 'timestamp' columns return naive datetimes; every stored time is UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def key_status(revoked_at: Optional[datetime], expires_at: Optional[datetime], at: Optional[datetime] = None) -> str:
+    """active: works · expiring: rotated, still works until expires_at · expired / revoked: rejected (401)."""
+    at = at or datetime.now(timezone.utc)
+    if revoked_at is not None:
+        return "revoked"
+    if expires_at is not None:
+        return "expiring" if as_utc(expires_at) > at else "expired"
+    return "active"

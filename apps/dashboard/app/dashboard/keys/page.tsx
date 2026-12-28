@@ -1,15 +1,23 @@
 "use client";
-/** PID9 — API keys & allowed domains (AM-02, decision tables DT2 and DT4). */
+/** PID9 — API keys & allowed domains (AM-02, decision tables DT2 and DT4); rotate and revoke keys (AM-07). */
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import ConnectStore from "@/components/ConnectStore";
-import { api, ApiError, fmtDate, type Domain, type Key, type Overview } from "@/lib/api";
+import { api, ApiError, fmtDate, fmtDateTime, type Domain, type Key, type Overview } from "@/lib/api";
 
 export default function KeysPage() {
   return <Shell active="keys"><KeysBody /></Shell>;
 }
 
 const PLATFORM: Record<string, string> = { SHOPIFY: "Shopify", WOOCOMMERCE: "WooCommerce", CUSTOM: "Custom site" };
+
+type Pending = { key: Key; action: "rotate" | "revoke" };
+
+function StatusPill({ k }: { k: Key }) {
+  if (k.status === "active") return <span className="pill ok">Active</span>;
+  if (k.status === "expiring" && k.expires_at) return <span className="pill warn">Works until {fmtDateTime(k.expires_at)}</span>;
+  return <span className="pill bad">{k.status === "revoked" ? "Revoked" : "Expired"}</span>;
+}
 
 function KeysBody() {
   const [ov, setOv] = useState<Overview | null>(null);
@@ -21,6 +29,9 @@ function KeysBody() {
   const [origin, setOrigin] = useState("");
   const [domainError, setDomainError] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null); // the key action waiting for confirmation
+  const [busy, setBusy] = useState(false);
+  const [rotatedNote, setRotatedNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const o = await api<Overview>("/v1/stores/overview");
@@ -43,9 +54,31 @@ function KeysBody() {
     setKeyError(null);
     try {
       const k = await api<Key & { raw_key: string }>(`/v1/stores/${store.id}/keys`, { method: "POST", body: { key_type: keyType } });
-      setRevealed(k.raw_key); setCopied(false);
+      setRevealed(k.raw_key); setCopied(false); setRotatedNote(null); setPending(null);
       await load();
     } catch (e) { setKeyError(e instanceof ApiError ? e.message : "Could not generate a key."); }
+  }
+
+  async function confirmAction() {
+    if (!store || !pending) return;
+    setKeyError(null); setBusy(true);
+    const { key, action } = pending;
+    try {
+      if (action === "rotate") {
+        const k = await api<Key & { raw_key: string; old_key_expires_at: string }>(
+          `/v1/stores/${store.id}/keys/${key.id}/rotate`, { method: "POST" });
+        setRevealed(k.raw_key); setCopied(false);
+        setRotatedNote(`Your old key ${key.key_prefix}… keeps working until ${fmtDateTime(k.old_key_expires_at)}. Put the new key in your store before then.`);
+      } else {
+        await api(`/v1/stores/${store.id}/keys/${key.id}/revoke`, { method: "POST" });
+        if (revealed?.startsWith(key.key_prefix)) setRevealed(null);
+      }
+      setPending(null);
+      await load();
+    } catch (e) {
+      setKeyError(e instanceof ApiError ? e.message : `Could not ${action} the key.`);
+    }
+    setBusy(false);
   }
 
   async function addDomain(e: React.FormEvent) {
@@ -106,9 +139,25 @@ function KeysBody() {
                 </div>
               </div>
               {keyError && <div className="alert">{keyError}</div>}
+              {pending && (
+                <div className={`confirm ${pending.action}`} role="alertdialog" aria-label={pending.action === "rotate" ? "Rotate key" : "Revoke key"}>
+                  {pending.action === "rotate" ? (
+                    <p><b>Rotate <span className="mono">{pending.key.key_prefix}…</span>?</b> You get a new key now. The old key keeps working for 24 hours, so your store has no downtime while you swap it.</p>
+                  ) : (
+                    <p><b>Revoke <span className="mono">{pending.key.key_prefix}…</span>?</b> Any store using this key stops working immediately. This can’t be undone.</p>
+                  )}
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button className={`btn ${pending.action === "revoke" ? "danger" : "primary"}`} disabled={busy} onClick={confirmAction}>
+                      {busy ? "Please wait…" : pending.action === "rotate" ? "Rotate key" : "Revoke key"}
+                    </button>
+                    <button className="btn" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
+                  </div>
+                </div>
+              )}
               {revealed && (
                 <div className="reveal">
                   <div style={{ fontWeight: 600, marginBottom: 6 }}>Copy your new key now — it won’t be shown again.</div>
+                  {rotatedNote && <p className="small" style={{ margin: "0 0 8px" }}>{rotatedNote}</p>}
                   <div style={{ display: "flex", gap: 8 }}>
                     <input className="input mono" readOnly value={revealed} onFocus={(e) => e.currentTarget.select()} />
                     <button className="btn" onClick={() => { navigator.clipboard.writeText(revealed); setCopied(true); }}>{copied ? "Copied" : "Copy"}</button>
@@ -121,20 +170,27 @@ function KeysBody() {
               )}
               <div className="tablewrap">
                 <table className="t">
-                  <thead><tr><th>Key</th><th>Type</th><th>Created</th></tr></thead>
+                  <thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Created</th><th><span className="sr">Actions</span></th></tr></thead>
                   <tbody>
-                    {keys.length === 0 && <tr><td colSpan={3} className="muted">No keys yet.</td></tr>}
+                    {keys.length === 0 && <tr><td colSpan={5} className="muted">No keys yet.</td></tr>}
                     {keys.map((k) => (
-                      <tr key={k.id}>
+                      <tr key={k.id} className={k.status === "revoked" || k.status === "expired" ? "dim" : ""}>
                         <td className="mono">{k.key_prefix}…</td>
                         <td><span className={`pill ${k.key_type === "LIVE" ? "ok" : ""}`}>{k.key_type === "LIVE" ? "Live" : "Test"}</span></td>
+                        <td><StatusPill k={k} /></td>
                         <td>{fmtDate(k.created_at)}</td>
+                        <td className="keyactions">
+                          {k.status === "active" && <button className="btn link quiet small" onClick={() => setPending({ key: k, action: "rotate" })}>Rotate</button>}
+                          {(k.status === "active" || k.status === "expiring") && (
+                            <button className="btn link small" onClick={() => setPending({ key: k, action: "revoke" })}>{k.status === "expiring" ? "Revoke now" : "Revoke"}</button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="small muted" style={{ marginBottom: 0 }}>Keys work only from the allowed domains.</p>
+              <p className="small muted" style={{ marginBottom: 0 }}>Keys work only from the allowed domains. Rotate a key you think was exposed; revoke one to block it at once.</p>
             </div>
 
             <div className="card">

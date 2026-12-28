@@ -15,7 +15,7 @@ from .. import config
 from ..db import get_session
 from ..models import AllowedDomain, ApiKey, ConsentRecord, ShopperSession, Store
 from ..schemas import ConsentIn, ConsentOut, SessionIn, SessionOut, WidgetConfig
-from ..security import PREFIX_LEN, key_matches, normalize_origin
+from ..security import PREFIX_LEN, key_matches, key_status, normalize_origin
 
 router = APIRouter(prefix="/v1/widget", tags=["widget"])
 
@@ -24,7 +24,8 @@ def resolve_store(db: Session, raw_key: Optional[str], origin: Optional[str]) ->
     if not raw_key:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Publishable key missing.")
     key = db.exec(select(ApiKey).where(ApiKey.key_prefix == raw_key[:PREFIX_LEN])).first()
-    if key is None or key.revoked_at is not None or not key_matches(raw_key, key.key_hash):
+    if (key is None or key_status(key.revoked_at, key.expires_at) in ("revoked", "expired")
+            or not key_matches(raw_key, key.key_hash)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or revoked publishable key.")
     norm = normalize_origin(origin or "")
     allowed = norm and db.exec(select(AllowedDomain).where(AllowedDomain.store_id == key.store_id,

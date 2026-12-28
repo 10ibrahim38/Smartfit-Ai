@@ -27,7 +27,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
 export type Store = { id: string; store_name: string; platform: string; status: string; monthly_quota: number; created_at: string };
 export type Overview = { store: Store | null; embed_snippet: string | null; quota_used: number; quota_limit: number; allowed_domains: number; active_keys: number };
-export type Key = { id: string; key_type: "LIVE" | "TEST"; key_prefix: string; created_at: string; revoked_at: string | null };
+export type KeyStatus = "active" | "expiring" | "expired" | "revoked";
+export type Key = {
+  id: string; key_type: "LIVE" | "TEST"; key_prefix: string; created_at: string; revoked_at: string | null;
+  expires_at: string | null; status: KeyStatus; // AM-07
+};
 export type Domain = { id: string; origin: string; added_at: string };
 export type Merchant = { id: string; business_name: string; email: string; created_at: string };
 
@@ -51,3 +55,4 @@ export type SizeChart = {
 };
 
 export const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+export const fmtDateTime = (s: string) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
