@@ -48,6 +48,22 @@ class FitPreference(str, Enum):
     LOOSE = "LOOSE"
 
 
+class ChartType(str, Enum):
+    ADULT = "ADULT"  # rows XS–XXL matched on body girths
+    KIDS = "KIDS"  # rows matched on the child's age and height
+
+
+class FabricStretch(str, Enum):
+    NONE = "NONE"
+    LOW = "LOW"
+    HIGH = "HIGH"
+
+
+class MeasureUnit(str, Enum):
+    CM = "CM"
+    IN = "IN"
+
+
 class Merchant(SQLModel, table=True):
     __tablename__ = "merchants"
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -109,3 +125,42 @@ class ShopperSession(SQLModel, table=True):
     gender: Gender
     fit_preference: FitPreference
     created_at: datetime = Field(default_factory=now)
+
+
+# ---------------------------------------------------------------- Sprint 2: PC-03 size charts
+class SizeChart(SQLModel, table=True):
+    """A brand size chart. All lengths are stored in cm; `unit` only remembers how the merchant edits it."""
+    __tablename__ = "size_charts"
+    __table_args__ = (UniqueConstraint("store_id", "name"),)
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    store_id: uuid.UUID = Field(foreign_key="stores.id", index=True)
+    name: str = Field(max_length=120)
+    chart_type: ChartType
+    unit: MeasureUnit = MeasureUnit.CM
+    fabric_stretch: FabricStretch = FabricStretch.LOW
+    ease_cm: float = 0
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class SizeChartRow(SQLModel, table=True):
+    """One size (e.g. M, or 4-5Y). Ranges are [min, max] in cm; kids' ages are in years."""
+    __tablename__ = "size_chart_rows"
+    __table_args__ = (UniqueConstraint("chart_id", "position"),)
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    chart_id: uuid.UUID = Field(foreign_key="size_charts.id", index=True)
+    position: int
+    label: str = Field(max_length=20)
+    chest_min: Optional[float] = None
+    chest_max: Optional[float] = None
+    waist_min: Optional[float] = None
+    waist_max: Optional[float] = None
+    hip_min: Optional[float] = None
+    hip_max: Optional[float] = None
+    shoulder_min: Optional[float] = None
+    shoulder_max: Optional[float] = None
+    length_cm: Optional[float] = None  # garment length, shown to shoppers but not matched
+    age_min: Optional[float] = None
+    age_max: Optional[float] = None
+    height_min: Optional[float] = None
+    height_max: Optional[float] = None

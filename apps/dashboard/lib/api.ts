@@ -31,4 +31,23 @@ export type Key = { id: string; key_type: "LIVE" | "TEST"; key_prefix: string; c
 export type Domain = { id: string; origin: string; added_at: string };
 export type Merchant = { id: string; business_name: string; email: string; created_at: string };
 
+export type ChartType = "ADULT" | "KIDS";
+export type Unit = "CM" | "IN";
+export type Stretch = "NONE" | "LOW" | "HIGH";
+/** Lengths in cm; kids' ages in years. */
+export type SizeChartRow = {
+  label: string;
+  chest_min: number | null; chest_max: number | null;
+  waist_min: number | null; waist_max: number | null;
+  hip_min: number | null; hip_max: number | null;
+  shoulder_min: number | null; shoulder_max: number | null;
+  length_cm: number | null;
+  age_min: number | null; age_max: number | null;
+  height_min: number | null; height_max: number | null;
+};
+export type SizeChart = {
+  id: string; name: string; chart_type: ChartType; unit: Unit; fabric_stretch: Stretch; ease_cm: number;
+  rows: SizeChartRow[]; created_at: string; updated_at: string;
+};
+
 export const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

@@ -9,7 +9,7 @@ export const useMerchant = () => useContext(MerchantCtx)!;
 
 const initials = (s: string) => s.split(/[\s&]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
-export default function Shell({ active, children }: { active: "overview" | "keys"; children: React.ReactNode }) {
+export default function Shell({ active, children }: { active: "overview" | "keys" | "sizecharts"; children: React.ReactNode }) {
   const [merchant, setMerchant] = useState<Merchant | null>(null);
 
   useEffect(() => {
@@ -38,8 +38,9 @@ export default function Shell({ active, children }: { active: "overview" | "keys
           </div>
           <nav className="nav">
             <a href="/dashboard/" className={active === "overview" ? "on" : ""}>Overview</a>
+            <a href="/dashboard/size-charts/" className={active === "sizecharts" ? "on" : ""}>Size charts</a>
             <a href="/dashboard/keys/" className={active === "keys" ? "on" : ""}>API &amp; domains</a>
-            {["Products", "Size charts", "Widget", "Analytics", "Billing"].map((n) => (
+            {["Products", "Widget", "Analytics", "Billing"].map((n) => (
               <span key={n} className="soon">{n} <em>Soon</em></span>
             ))}
           </nav>
