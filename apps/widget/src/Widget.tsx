@@ -2,19 +2,20 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Api, Recommendation } from "./api";
 import { ApiError } from "./api";
 import { LangContext, ltr, saveLang, STRINGS, useT, type Lang, type Strings } from "./i18n";
+import { clearVisit, loadVisit, saveVisit } from "./visit";
 import { Scan, type Photos } from "./Scan";
 import { ftInToCm, heightError, HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
 
 type Step = "age" | "under18" | "consent" | "profile" | "addPhoto" | "scan" | "result";
 type Mode = "camera" | "upload" | "none"; // how the shopper chose to be measured (PID2)
 type Props = {
-  api: Api; base: string; storeName: string; policyVersion: string; floating: boolean; chartId?: string;
-  lang: Lang; onLang: (l: Lang) => void;
+  api: Api; base: string; storeKey: string; storeName: string; policyVersion: string; floating: boolean;
+  chartId?: string; lang: Lang; onLang: (l: Lang) => void;
 };
 
 const AGES = ["18-24", "25-34", "35-44", "45-54", "55+"];
 
-export function Widget({ api, base, storeName, policyVersion, floating, chartId, lang, onLang }: Props) {
+export function Widget({ api, base, storeKey, storeName, policyVersion, floating, chartId, lang, onLang }: Props) {
   const t = STRINGS[lang];
   const dir = lang === "ur" ? "rtl" : "ltr";
   const [open, setOpen] = useState(false);
@@ -25,13 +26,44 @@ export function Widget({ api, base, storeName, policyVersion, floating, chartId,
   const [mode, setMode] = useState<Mode>("camera");
   const [photos, setPhotos] = useState<Photos | null>(null); // in memory only; sent once for measuring (BM-01), then dropped
   const [run, setRun] = useState(0); // a new result screen (and request) after adding a photo
+  // WG-06: this page's result for a shopper already sized earlier in the visit (shown without a new request)
+  const [known, setKnown] = useState<Recommendation | null>(null);
+  const [fromVisit, setFromVisit] = useState(false);
 
-  const start = () => { setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setOpen(true); };
+  const start = () => {
+    setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setFromVisit(false); setOpen(true);
+  };
+  const forget = () => { clearVisit(storeKey); setKnown(null); };
+  const launch = () => {
+    if (!known) return start();
+    setStep("result"); setRun((r) => r + 1); setOpen(true);
+  };
+  const restart = () => { forget(); start(); };
   const total = mode === "none" ? 3 : 4; // the scan is an extra step
-  const lost = (msg: string) => { setToken(null); setNotice(msg); setStep("age"); };
+  const lost = (msg: string) => { forget(); setToken(null); setNotice(msg); setStep("age"); };
   const close = () => { setOpen(false); setNotice(null); };
   const switchLang = () => { const next: Lang = lang === "en" ? "ur" : "en"; saveLang(next); onLang(next); };
-  const toResult = () => { setRun((r) => r + 1); setStep("result"); };
+  const toResult = () => { setRun((r) => r + 1); setFromVisit(false); setStep("result"); };
+  const measured = (rec: Recommendation) => {
+    setPhotos(null); // photos are dropped once measured
+    if (token && sessionId) saveVisit(storeKey, { sessionId, token, at: loadVisit(storeKey)?.at ?? Date.now() });
+    setKnown(rec);
+  };
+
+  // WG-06: a shopper sized earlier in this visit gets this page's size straight away. If the visit has ended
+  // (tab closed, time limit, Start over) or was never measured, the widget simply starts fresh.
+  useEffect(() => {
+    const v = loadVisit(storeKey);
+    if (!v) return;
+    let live = true;
+    api.recommendAgain({ consent_token: v.token, session_id: v.sessionId, ...(chartId ? { chart_id: chartId } : {}) })
+      .then((r) => {
+        if (!live) return;
+        setToken(v.token); setSessionId(v.sessionId); setKnown(r); setFromVisit(true);
+      })
+      .catch((err) => { if (err instanceof ApiError && (err.status === 401 || err.status === 404)) clearVisit(storeKey); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -50,7 +82,9 @@ export function Widget({ api, base, storeName, policyVersion, floating, chartId,
   return (
     <LangContext.Provider value={{ t, lang }}>
       <div class={floating ? "floating" : ""} dir={dir} lang={lang}>
-        <button class="launch" onClick={start} aria-haspopup="dialog"><span class="dot" />{t.launch}</button>
+        <button class="launch" onClick={launch} aria-haspopup="dialog">
+          <span class="dot" />{known?.size ? <>{t.launchSize("")}<bdi dir="ltr">{known.size}</bdi></> : t.launch}
+        </button>
       </div>
       {open && (
         <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
@@ -87,8 +121,9 @@ export function Widget({ api, base, storeName, policyVersion, floating, chartId,
                 onSkip={() => { setMode("none"); toResult(); }} />
             )}
             {step === "result" && token && sessionId && (
-              <Result key={run} api={api} token={token} sessionId={sessionId} chartId={chartId} step={t.stepOf(total, total)}
-                photos={photos} onMeasured={() => setPhotos(null)} onClose={close} onRestart={start} onConsentLost={lost}
+              <Result key={run} api={api} token={token} sessionId={sessionId} chartId={chartId}
+                step={fromVisit ? "" : t.stepOf(total, total)} initial={photos ? null : known} fromVisit={fromVisit}
+                photos={photos} onMeasured={measured} onClose={close} onRestart={restart} onConsentLost={lost}
                 onAddPhoto={() => setStep("addPhoto")} />
             )}
           </div>
@@ -296,23 +331,27 @@ function methodText(t: Strings, rec: Recommendation, note: string | null, photoC
 }
 
 /** PID5 size result (BM-02, BM-01): recommended size, confidence badge, plain reason and the measurements. */
-function Result({ api, token, sessionId, chartId, step, photos, onMeasured, onClose, onRestart, onConsentLost, onAddPhoto }: {
+function Result({ api, token, sessionId, chartId, step, initial, fromVisit, photos, onMeasured, onClose, onRestart,
+  onConsentLost, onAddPhoto }: {
   api: Api; token: string; sessionId: string; chartId?: string; step: string; photos: Photos | null;
-  onMeasured: () => void; onClose: () => void; onRestart: () => void; onConsentLost: (msg: string) => void; onAddPhoto: () => void;
+  initial: Recommendation | null; fromVisit: boolean; // WG-06: a result already known for this page
+  onMeasured: (rec: Recommendation) => void; onClose: () => void; onRestart: () => void;
+  onConsentLost: (msg: string) => void; onAddPhoto: () => void;
 }) {
   const { t, lang } = useContext(LangContext);
   const [photoCount] = useState(photos ? (photos.side ? 2 : 1) : 0);
   const sent = useRef(photos); // kept only for a retry after a network error; dropped once measured
-  const [rec, setRec] = useState<Recommendation | null>(null);
+  const [rec, setRec] = useState<Recommendation | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (initial && attempt === 0) return; // already known: no new request
     let live = true;
     setError(null);
     const body = { consent_token: token, session_id: sessionId, ...(chartId ? { chart_id: chartId } : {}) };
     (sent.current ? api.recommendFromPhotos(body, sent.current) : api.recommend(body))
-      .then((r) => { if (!live) return; sent.current = null; setRec(r); onMeasured(); }) // photos are dropped once measured
+      .then((r) => { if (!live) return; sent.current = null; setRec(r); onMeasured(r); }) // photos are dropped once measured
       .catch((err) => {
         if (!live) return;
         if (err instanceof ApiError && err.status === 401) onConsentLost(t.sessionExpired);
@@ -348,8 +387,9 @@ function Result({ api, token, sessionId, chartId, step, photos, onMeasured, onCl
   const tiles: [string, number][] = [[t.dims.chest, m.chest_cm], [t.dims.waist, m.waist_cm], [t.dims.hip, m.hip_cm], [t.dims.shoulder, m.shoulder_cm]];
   return (
     <div role="status" aria-live="polite">
-      <div class="step">{step}</div>
+      {step && <div class="step">{step}</div>}
       <h2>{t.yourFit}</h2>
+      {fromVisit && <p class="small">{t.fromVisit}</p>}
       {rec.size ? (
         <div class="result">
           <div class="size" dir="ltr" aria-label={t.recommendedAria(rec.size)}>{rec.size}</div>

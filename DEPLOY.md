@@ -65,6 +65,11 @@ attempts per IP. Change them without a code change, e.g. add to `--set-env-vars`
 `RATE_LIMITS=photo=10/120,config=60/1200` (only the groups you list change). `RATE_LIMIT_ENABLED=0` turns limiting
 off. `TRUSTED_PROXY_HOPS` (default 1) is how many proxies add to `X-Forwarded-For`; 1 is right for Cloud Run.
 
+### Visit length (WG-06, optional setting)
+
+A shopper sized on one product page is sized straight away on other product pages for `VISIT_HOURS` (default 2)
+after giving consent, as long as the browser tab stays open. After that they start again from the 18+ check.
+
 ## 3. Allow the URL in Firebase
 
 Firebase console → *Authentication → Settings → Authorized domains → Add domain* → paste the Service URL host

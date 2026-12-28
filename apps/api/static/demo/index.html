@@ -21,6 +21,11 @@
   .sizes button { width:52px; height:42px; border:1px solid var(--line); background:#fff; font:500 14px system-ui, sans-serif; border-radius:4px; cursor:pointer; }
   .add { margin-top:22px; width:100%; padding:16px; background:var(--ink); color:#fff; border:0; font:600 15px system-ui, sans-serif; letter-spacing:.04em; cursor:pointer; border-radius:4px; }
   .desc { font:15px/1.6 system-ui, sans-serif; color:var(--muted); margin-top:22px; }
+  .more { max-width:1040px; margin:0 auto; padding:0 16px 48px; font:14px system-ui, sans-serif; }
+  .more h2 { font:600 13px system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 12px; }
+  .more nav { display:flex; gap:12px; flex-wrap:wrap; }
+  .more a { color:var(--ink); border:1px solid var(--line); background:#fff; padding:10px 14px; border-radius:4px; text-decoration:none; }
+  .more a[aria-current] { border-color:var(--ink); font-weight:600; }
   .err { font:14px system-ui, sans-serif; background:#fdecea; color:#7a1c16; padding:10px 12px; border-radius:6px; margin-top:14px; display:none; }
 </style>
 </head>
@@ -35,26 +40,52 @@
     </svg>
   </div>
   <section>
-    <div style="font:13px system-ui, sans-serif;color:var(--muted)">Women · Shirts</div>
-    <h1>Linen Relaxed Shirt</h1>
-    <div class="price">PKR 6,490</div>
+    <div id="cat" style="font:13px system-ui, sans-serif;color:var(--muted)">Women · Shirts</div>
+    <h1 id="name">Linen Relaxed Shirt</h1>
+    <div class="price" id="price">PKR 6,490</div>
     <div class="label"><span>Size</span><span data-smartfit-button></span></div>
     <div class="sizes"><button>XS</button><button>S</button><button>M</button><button>L</button><button>XL</button></div>
     <button class="add">ADD TO CART</button>
     <div class="err" id="err"></div>
-    <p class="desc">Breathable washed linen with a relaxed fit and dropped shoulders. Not sure about your size? Use <b>Try It On</b> to find your size.</p>
+    <p class="desc"><span id="desc">Breathable washed linen with a relaxed fit and dropped shoulders.</span> Not sure about your size? Use <b>Try It On</b> to find your size.</p>
   </section>
 </main>
+<!-- WG-06: a second product page, to show that a shopper sized once is sized straight away on other products -->
+<section class="more">
+  <h2>More from Noor &amp; Thread</h2>
+  <nav id="more"></nav>
+</section>
 <script>
   // The publishable key comes from ?key=… so one demo page works for any store created in the dashboard.
+  // ?product=shirt|kurta picks the product shown; ?chart_<product>=<size chart id> (or ?chart=) picks its size chart.
   (function () {
-    var key = new URLSearchParams(location.search).get("key") || "";
+    var q = new URLSearchParams(location.search);
+    var products = {
+      shirt: { name: "Linen Relaxed Shirt", cat: "Women · Shirts", price: "PKR 6,490",
+               desc: "Breathable washed linen with a relaxed fit and dropped shoulders." },
+      kurta: { name: "Lawn Straight Kurta", cat: "Women · Kurtas", price: "PKR 4,990",
+               desc: "Printed cotton lawn in a straight, roomy cut with side slits." }
+    };
+    var id = products[q.get("product")] ? q.get("product") : "shirt", p = products[id];
+    document.title = p.name + " · Noor & Thread (SmartFit demo store)";
+    document.getElementById("name").textContent = p.name;
+    document.getElementById("cat").textContent = p.cat;
+    document.getElementById("price").textContent = p.price;
+    document.getElementById("desc").textContent = p.desc;
+    var nav = document.getElementById("more");
+    Object.keys(products).forEach(function (k) {
+      var link = new URLSearchParams(location.search); link.set("product", k); link.delete("chart");
+      var a = document.createElement("a"); a.href = "?" + link.toString(); a.textContent = products[k].name;
+      if (k === id) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
+    });
+    var key = q.get("key") || "";
     var err = document.getElementById("err");
     if (!key) { err.style.display = "block"; err.textContent = "Add ?key=pk_test_… to this page's address (copy a key from the dashboard's API keys page)."; }
     var s = document.createElement("script");
     s.async = true; s.src = "/widget.js"; s.setAttribute("data-key", key);
     // Optional ?chart=<size chart id> picks a specific chart; otherwise the store's first adult chart is used.
-    var chart = new URLSearchParams(location.search).get("chart");
+    var chart = q.get("chart_" + id) || q.get("chart");
     if (chart) s.setAttribute("data-chart", chart);
     document.body.appendChild(s);
   })();

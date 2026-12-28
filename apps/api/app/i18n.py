@@ -99,6 +99,7 @@ ERRORS_UR = {
     "Session missing or expired. Please restart from the 18+ check.":
         "آپ کا سیشن ختم ہو گیا ہے۔ براہِ کرم \u206618+\u2069 کی تصدیق سے دوبارہ شروع کریں۔",
     "Size chart not found for this store.": "اس اسٹور کا یہ سائز چارٹ نہیں ملا۔",
+    "No measurements for this visit yet.": "اس وزٹ میں ابھی کوئی پیمائش نہیں ہوئی۔",
     "Sizing is busy right now. Please try again in a moment.":
         "اس وقت سائزنگ مصروف ہے۔ براہِ کرم تھوڑی دیر میں دوبارہ کوشش کریں۔",
     "Please send a JPEG, PNG or WebP photo.": "براہِ کرم JPEG، PNG یا WebP تصویر بھیجیں۔",

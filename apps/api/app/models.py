@@ -186,6 +186,15 @@ class SizeRecommendation(SQLModel, table=True):
     shoulder_cm: float
     method: str = Field(max_length=40)
     model_version: str = Field(max_length=60)
+    # WG-06: enough to size the same measurements against another product's chart later in the visit
+    # (expected error per measurement, and the photo note). Photos themselves are never stored.
+    chest_err_cm: Optional[float] = None
+    waist_err_cm: Optional[float] = None
+    hip_err_cm: Optional[float] = None
+    shoulder_err_cm: Optional[float] = None
+    outside_training_range: bool = False
+    photo_note: Optional[str] = Field(default=None, max_length=400)
+    photo_note_code: Optional[str] = Field(default=None, max_length=40)
     created_at: datetime = Field(default_factory=now)
 
 
