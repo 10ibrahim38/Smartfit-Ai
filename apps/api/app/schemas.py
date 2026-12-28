@@ -219,7 +219,9 @@ class RecommendationOut(BaseModel):
     chart_name: Optional[str]
     measurements: MeasurementsOut
     typical_error_cm: int  # "estimates are accurate to about ±N cm"
-    method: str
+    method: str  # no_photo_model, photo_front, photo_front_side or profile_fallback
+    photo_used: bool = False
+    photo_note: Optional[str] = None  # why a photo couldn't be used
 
 
 class PublicConfig(BaseModel):

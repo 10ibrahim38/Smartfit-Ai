@@ -8,11 +8,9 @@ export class ApiError extends Error {
 export function createApi(base: string, key: string) {
   const url = (path: string) => `${base}/v1/widget/${path}?key=${encodeURIComponent(key)}`;
   async function call<T>(path: string, body?: unknown): Promise<T> {
-    const res = await fetch(url(path), body === undefined ? {} : {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const res = await fetch(url(path), body === undefined ? {} : body instanceof FormData
+      ? { method: "POST", body } // the browser sets the multipart Content-Type
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "Request failed.");
     return data as T;
@@ -23,6 +21,15 @@ export function createApi(base: string, key: string) {
     session: (profile: Record<string, unknown>) => call<{ session_id: string }>("sessions", profile),
     recommend: (body: { consent_token: string; session_id: string; chart_id?: string }) =>
       call<Recommendation>("recommendation", body),
+    /** BM-01: the photos are sent once, measured in memory on the server and never stored. */
+    recommendFromPhotos: (body: { consent_token: string; session_id: string; chart_id?: string },
+      photos: { front: Blob; side?: Blob }) => {
+      const form = new FormData();
+      Object.entries(body).forEach(([k, v]) => v && form.append(k, v));
+      form.append("front", photos.front, "front.jpg");
+      if (photos.side) form.append("side", photos.side, "side.jpg");
+      return call<Recommendation>("recommendation/photo", form);
+    },
   };
 }
 
@@ -38,6 +45,8 @@ export type Recommendation = {
   chart_name: string | null;
   measurements: { chest_cm: number; waist_cm: number; hip_cm: number; shoulder_cm: number };
   typical_error_cm: number;
-  method: string;
+  method: "no_photo_model" | "photo_front" | "photo_front_side" | "profile_fallback";
+  photo_used?: boolean;
+  photo_note?: string | null; // why the photo couldn't be used
 };
 export type Api = ReturnType<typeof createApi>;

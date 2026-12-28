@@ -19,7 +19,7 @@ export function Widget({ api, base, storeName, policyVersion, floating, chartId 
   const [notice, setNotice] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("camera");
-  const [photos, setPhotos] = useState<Photos | null>(null); // WG-04: kept in memory only; BM-01 will measure from them
+  const [photos, setPhotos] = useState<Photos | null>(null); // in memory only; sent once for measuring (BM-01), then dropped
 
   const start = () => { setStep("age"); setToken(null); setSessionId(null); setPhotos(null); setOpen(true); };
   const total = mode === "none" ? 3 : 4; // the scan is an extra step
@@ -74,7 +74,7 @@ export function Widget({ api, base, storeName, policyVersion, floating, chartId 
             )}
             {step === "result" && token && sessionId && (
               <Result api={api} token={token} sessionId={sessionId} chartId={chartId} step={`Step ${total} of ${total}`}
-                photoTaken={!!photos} onClose={close} onRestart={start} onConsentLost={lost} />
+                photos={photos} onMeasured={() => setPhotos(null)} onClose={close} onRestart={start} onConsentLost={lost} />
             )}
           </div>
         </div>
@@ -139,7 +139,7 @@ function Consent({ mode, onMode, onAccept }: { mode: Mode; onMode: (m: Mode) => 
       <label class="check">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed((e.target as HTMLInputElement).checked)} />
         <span>I agree to temporary processing of my measurements{photo ? " and photos" : ""}.
-          <small>Stored only for this session and not linked to your name. No face recognition.{photo ? " Live video stays on your device." : ""}</small></span>
+          <small>Stored only for this session and not linked to your name. No face recognition.{photo ? " Live video stays on your device; photos are used once to measure you and are never stored." : ""}</small></span>
       </label>
       {error && <div class="alert" role="alert">{error}</div>}
       <button class="btn primary" disabled={!agreed || busy} onClick={async () => {
@@ -250,11 +250,26 @@ function Profile({ api, token, step, onSaved, onConsentLost }: {
 
 const FIT_LABEL = { SLIM: "Slim fit", REGULAR: "Regular fit", LOOSE: "Loose fit" } as const;
 
-/** PID5 size result (BM-02): recommended size, confidence badge, plain reason and the estimated measurements. */
-function Result({ api, token, sessionId, chartId, step, photoTaken, onClose, onRestart, onConsentLost }: {
-  api: Api; token: string; sessionId: string; chartId?: string; step: string; photoTaken: boolean;
-  onClose: () => void; onRestart: () => void; onConsentLost: (msg: string) => void;
+/** How the measurements were made, for the line under the tiles. */
+function methodText(rec: Recommendation, photoCount: number): string {
+  const profile = "your height, weight, age range and body type";
+  const acc = ` Accurate to about ±${rec.typical_error_cm} cm.`;
+  if (rec.method === "photo_front" || rec.method === "photo_front_side") {
+    const note = rec.photo_note ? ` ${rec.photo_note}` : ""; // e.g. the side photo couldn't be used
+    return `Measured from your ${rec.method === "photo_front_side" ? "front and side photos" : "photo"} and ${profile}.${acc}${note}`;
+  }
+  if (rec.method === "profile_fallback") {
+    return `We couldn’t measure your ${photoCount > 1 ? "photos" : "photo"}: ${rec.photo_note ?? ""} Estimated from ${profile} instead.${acc}`;
+  }
+  return `Estimated from ${profile}.${acc}`;
+}
+
+/** PID5 size result (BM-02, BM-01): recommended size, confidence badge, plain reason and the measurements. */
+function Result({ api, token, sessionId, chartId, step, photos, onMeasured, onClose, onRestart, onConsentLost }: {
+  api: Api; token: string; sessionId: string; chartId?: string; step: string; photos: Photos | null;
+  onMeasured: () => void; onClose: () => void; onRestart: () => void; onConsentLost: (msg: string) => void;
 }) {
+  const [photoCount] = useState(photos ? (photos.side ? 2 : 1) : 0);
   const [rec, setRec] = useState<Recommendation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -262,8 +277,9 @@ function Result({ api, token, sessionId, chartId, step, photoTaken, onClose, onR
   useEffect(() => {
     let live = true;
     setError(null);
-    api.recommend({ consent_token: token, session_id: sessionId, ...(chartId ? { chart_id: chartId } : {}) })
-      .then((r) => live && setRec(r))
+    const body = { consent_token: token, session_id: sessionId, ...(chartId ? { chart_id: chartId } : {}) };
+    (photos ? api.recommendFromPhotos(body, photos) : api.recommend(body))
+      .then((r) => { if (!live) return; setRec(r); onMeasured(); }) // photos are dropped once measured
       .catch((err) => {
         if (!live) return;
         if (err instanceof ApiError && err.status === 401) onConsentLost("Your session has expired. Please start again from the 18+ check.");
@@ -286,9 +302,10 @@ function Result({ api, token, sessionId, chartId, step, photoTaken, onClose, onR
     return (
       <div role="status" aria-live="polite">
         <div class="step">{step}</div>
-        <h2>Finding your size…</h2>
+        <h2>{photos ? "Measuring your photo…" : "Finding your size…"}</h2>
         <div class="spin" aria-hidden="true" />
-        <p>Estimating your measurements and comparing them with this brand’s size chart.</p>
+        <p>{photos ? "Measuring your body from the photo, then comparing it with this brand’s size chart. "
+          + "The photo is used once and never stored." : "Estimating your measurements and comparing them with this brand’s size chart."}</p>
       </div>
     );
   }
@@ -315,14 +332,13 @@ function Result({ api, token, sessionId, chartId, step, photoTaken, onClose, onR
       ) : (
         <div class="note">📏<span>{rec.reason}</span></div>
       )}
-      <div class="mhead">Your estimated measurements</div>
+      <div class="mhead">{rec.photo_used ? "Your measurements" : "Your estimated measurements"}</div>
       <div class="tiles">
         {tiles.map(([label, v]) => (
           <div class="tile"><span>{label}</span><b>{v.toFixed(1)}</b><em>cm</em></div>
         ))}
       </div>
-      <p class="small">Estimated from your height, weight, age range and body type. Accurate to about ±{rec.typical_error_cm} cm.
-        {photoTaken && " Your photo passed the quality checks; measuring from photos is being added next."}</p>
+      <p class="small">{methodText(rec, photoCount)}</p>
       <button class="btn primary" onClick={onClose}>{rec.size ? `Back to the product · size ${rec.size}` : "Back to the product"}</button>
       <button class="btn secondary" onClick={onRestart}>Start over</button>
     </div>

@@ -1,11 +1,17 @@
-"""Widget size recommendation — story BM-02 (PID5 size result).
+"""Widget size recommendation — stories BM-02 (PID5 size result) and BM-01 (measurements from photos).
 
-Flow: the widget has saved a fit profile (WG-03) -> the gateway asks the measurement service for an estimate
-(BM-07) -> matches it against the brand's size chart (PC-03) -> returns size, confidence and a plain reason.
+Flow: the widget has saved a fit profile (WG-03) -> the gateway asks the measurement service for measurements,
+from the profile alone (BM-07) or from the shopper's photos plus the profile (BM-01) -> matches them against the
+brand's size chart (PC-03) -> returns size, confidence and a plain reason.
+
+Photos are passed to the measurement service in memory and dropped when the request ends. They are never saved,
+logged or stored in the database; only the resulting measurements and the method used are recorded.
 """
 import math
+import uuid
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlmodel import Session, col, select
 
 from .. import measurement_client
@@ -32,23 +38,22 @@ def pick_chart(db: Session, store: Store, chart_id) -> SizeChart | None:
     return db.exec(query).first()
 
 
-@router.post("/recommendation", response_model=RecommendationOut)
-def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: Session = Depends(get_session)):
-    shopper = db.get(ShopperSession, body.session_id)
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+
+def shopper_for(db: Session, store: Store, session_id, consent_token: str) -> ShopperSession:
+    shopper = db.get(ShopperSession, session_id)
     consent = db.get(ConsentRecord, shopper.consent_id) if shopper else None
     if (shopper is None or consent is None or shopper.store_id != store.id
-            or consent.consent_token != body.consent_token):
+            or consent.consent_token != consent_token):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED,
                             "Session missing or expired. Please restart from the 18+ check.")
-    chart = pick_chart(db, store, body.chart_id)
+    return shopper
 
-    try:
-        est = measurement_client.estimate(shopper.height_cm, shopper.weight_kg, shopper.age_bracket.value,
-                                          shopper.gender.value)
-    except measurement_client.MeasurementUnavailable as err:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            "Sizing is busy right now. Please try again in a moment.") from err
 
+def respond(db: Session, store: Store, shopper: ShopperSession, chart: SizeChart | None,
+            est: measurement_client.Estimate) -> RecommendationOut:
     match = None
     if chart is not None:
         rows = db.exec(select(SizeChartRow).where(SizeChartRow.chart_id == chart.id)
@@ -78,4 +83,57 @@ def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: 
                                      shoulder_cm=m["shoulder"]),
         typical_error_cm=math.ceil(max(errors)) if errors else 3,
         method=est.method,
+        photo_used=est.photo_used,
+        photo_note=est.photo_note,
     )
+
+
+BUSY = "Sizing is busy right now. Please try again in a moment."
+
+
+@router.post("/recommendation", response_model=RecommendationOut)
+def recommend(body: RecommendationIn, store: Store = Depends(widget_store), db: Session = Depends(get_session)):
+    """No photo: measurements from the fit profile (BM-07)."""
+    shopper = shopper_for(db, store, body.session_id, body.consent_token)
+    chart = pick_chart(db, store, body.chart_id)
+    try:
+        est = measurement_client.estimate(shopper.height_cm, shopper.weight_kg, shopper.age_bracket.value,
+                                          shopper.gender.value)
+    except measurement_client.MeasurementUnavailable as err:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from err
+    return respond(db, store, shopper, chart, est)
+
+
+def read_photo(upload: UploadFile) -> bytes:
+    if upload.content_type not in PHOTO_TYPES:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Please send a JPEG, PNG or WebP photo.")
+    data = upload.file.read(MAX_PHOTO_BYTES + 1)
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Photo is larger than 5 MB.")
+    return data
+
+
+@router.post("/recommendation/photo", response_model=RecommendationOut)
+def recommend_from_photo(  # plain def: FastAPI runs it in its thread pool
+    consent_token: Annotated[str, Form(min_length=1, max_length=64)],
+    session_id: Annotated[uuid.UUID, Form()],
+    front: Annotated[UploadFile, File()],
+    side: Annotated[Optional[UploadFile], File()] = None,
+    chart_id: Annotated[Optional[uuid.UUID], Form()] = None,
+    store: Store = Depends(widget_store),
+    db: Session = Depends(get_session),
+):
+    """BM-01: front photo (and optional side photo) plus the fit profile. If the photo can't be used the
+    measurement service falls back to the profile estimate and says why (photo_note)."""
+    shopper = shopper_for(db, store, session_id, consent_token)
+    chart = pick_chart(db, store, chart_id)
+    front_bytes = read_photo(front)
+    side_bytes = read_photo(side) if side is not None else None
+    try:
+        est = measurement_client.measure(shopper.height_cm, shopper.weight_kg, shopper.age_bracket.value,
+                                         shopper.gender.value, front_bytes, side_bytes)
+    except measurement_client.MeasurementUnavailable as err:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from err
+    finally:
+        del front_bytes, side_bytes
+    return respond(db, store, shopper, chart, est)
