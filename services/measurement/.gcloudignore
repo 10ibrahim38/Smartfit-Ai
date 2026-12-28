@@ -1,0 +1,11 @@
+# Files not uploaded when this service is built on Google Cloud (its own folder is the upload root).
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+data
+tests
+training
+model/*.download
+*.md
