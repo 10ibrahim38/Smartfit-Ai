@@ -164,3 +164,24 @@ class SizeChartRow(SQLModel, table=True):
     age_max: Optional[float] = None
     height_min: Optional[float] = None
     height_max: Optional[float] = None
+
+
+# ---------------------------------------------------------------- Sprint 2: BM-02 size recommendations
+class SizeRecommendation(SQLModel, table=True):
+    """One recommendation shown to a shopper. chart_id has no foreign key so merchants can still delete charts;
+    chart_name keeps a copy for reporting."""
+    __tablename__ = "size_recommendations"
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    session_id: uuid.UUID = Field(foreign_key="shopper_sessions.id", index=True)
+    store_id: uuid.UUID = Field(foreign_key="stores.id", index=True)
+    chart_id: Optional[uuid.UUID] = None
+    chart_name: Optional[str] = Field(default=None, max_length=120)
+    size_label: Optional[str] = Field(default=None, max_length=20)  # None when the store has no usable chart
+    confidence: Optional[int] = None
+    chest_cm: float
+    waist_cm: float
+    hip_cm: float
+    shoulder_cm: float
+    method: str = Field(max_length=40)
+    model_version: str = Field(max_length=60)
+    created_at: datetime = Field(default_factory=now)

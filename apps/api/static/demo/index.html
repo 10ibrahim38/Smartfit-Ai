@@ -42,7 +42,7 @@
     <div class="sizes"><button>XS</button><button>S</button><button>M</button><button>L</button><button>XL</button></div>
     <button class="add">ADD TO CART</button>
     <div class="err" id="err"></div>
-    <p class="desc">Breathable washed linen with a relaxed fit and dropped shoulders. Not sure about your size? Use <b>Try It On</b> to save your fit profile.</p>
+    <p class="desc">Breathable washed linen with a relaxed fit and dropped shoulders. Not sure about your size? Use <b>Try It On</b> to find your size.</p>
   </section>
 </main>
 <script>
@@ -53,6 +53,9 @@
     if (!key) { err.style.display = "block"; err.textContent = "Add ?key=pk_test_… to this page's address (copy a key from the dashboard's API keys page)."; }
     var s = document.createElement("script");
     s.async = true; s.src = "/widget.js"; s.setAttribute("data-key", key);
+    // Optional ?chart=<size chart id> picks a specific chart; otherwise the store's first adult chart is used.
+    var chart = new URLSearchParams(location.search).get("chart");
+    if (chart) s.setAttribute("data-chart", chart);
     document.body.appendChild(s);
   })();
 </script>

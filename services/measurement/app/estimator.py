@@ -14,7 +14,11 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "model"
 
 @lru_cache(maxsize=1)
 def models() -> Dict[str, lgb.Booster]:
-    return {t: lgb.Booster(model_file=str(MODEL_DIR / f"{t}.txt")) for t in TARGETS}
+    # Read as text and normalise line endings: LightGBM rejects model files with Windows (CRLF) line endings.
+    def load(target: str) -> lgb.Booster:
+        text = (MODEL_DIR / f"{target}.txt").read_text(encoding="utf-8").replace("\r\n", "\n")
+        return lgb.Booster(model_str=text)
+    return {t: load(t) for t in TARGETS}
 
 
 @lru_cache(maxsize=1)

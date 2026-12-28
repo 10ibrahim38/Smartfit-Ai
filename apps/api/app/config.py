@@ -18,3 +18,9 @@ DEFAULT_MONTHLY_QUOTA = int(os.getenv("DEFAULT_MONTHLY_QUOTA", "1000"))
 # Fit-profile limits agreed for WG-03 (decision table DT7)
 HEIGHT_CM_MIN, HEIGHT_CM_MAX = 120, 220
 WEIGHT_KG_MIN, WEIGHT_KG_MAX = 35, 200
+
+# Internal measurement service (services/measurement). On Cloud Run set MEASUREMENT_AUTH=gcp so the gateway sends
+# a Google-signed ID token (the measurement service is deployed without public access).
+MEASUREMENT_URL = os.getenv("MEASUREMENT_URL", "http://localhost:8001").rstrip("/")
+MEASUREMENT_AUTH = os.getenv("MEASUREMENT_AUTH", "none")
+MEASUREMENT_TIMEOUT_S = float(os.getenv("MEASUREMENT_TIMEOUT_S", "5"))

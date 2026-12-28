@@ -3,6 +3,7 @@
 Only the API gateway (apps/api) calls this service; it is not reachable from shoppers' browsers.
 Sprint 2: BM-07 estimate from height, weight, age range and gender. BM-01 (from a photo) will be added here.
 """
+from contextlib import asynccontextmanager
 from enum import Enum
 from typing import Dict
 
@@ -11,7 +12,16 @@ from pydantic import BaseModel, Field
 
 from . import estimator
 
-app = FastAPI(title="SmartFit AI measurement service", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Load the models at start-up so a broken model stops the service here, not on a shopper's request.
+    estimator.models()
+    estimator.metadata()
+    yield
+
+
+app = FastAPI(title="SmartFit AI measurement service", version="0.1.0", lifespan=lifespan)
 
 
 class AgeBracket(str, Enum):

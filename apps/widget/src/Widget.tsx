@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Api } from "./api";
+import type { Api, Recommendation } from "./api";
 import { ApiError } from "./api";
 import { ftInToCm, heightError, HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
 
-type Step = "age" | "under18" | "consent" | "profile" | "done";
-type Props = { api: Api; storeName: string; policyVersion: string; floating: boolean };
+type Step = "age" | "under18" | "consent" | "profile" | "result";
+type Props = { api: Api; storeName: string; policyVersion: string; floating: boolean; chartId?: string };
 
 const AGES = ["18-24", "25-34", "35-44", "45-54", "55+"];
 const GENDERS: [string, string][] = [["FEMALE", "Female"], ["MALE", "Male"], ["PREFER_NOT_TO_SAY", "Prefer not to say"]];
 const FITS: [string, string][] = [["SLIM", "Slim"], ["REGULAR", "Regular"], ["LOOSE", "Loose"]];
 
-export function Widget({ api, storeName, policyVersion, floating }: Props) {
+export function Widget({ api, storeName, policyVersion, floating, chartId }: Props) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("age");
   const [token, setToken] = useState<string | null>(null);
@@ -58,10 +58,13 @@ export function Widget({ api, storeName, policyVersion, floating }: Props) {
             )}
             {step === "profile" && token && (
               <Profile api={api} token={token}
-                onSaved={(id) => { setSessionId(id); setStep("done"); }}
+                onSaved={(id) => { setSessionId(id); setStep("result"); }}
                 onConsentLost={(msg) => { setToken(null); setNotice(msg); setStep("age"); }} />
             )}
-            {step === "done" && <Done sessionId={sessionId} onClose={close} />}
+            {step === "result" && token && sessionId && (
+              <Result api={api} token={token} sessionId={sessionId} chartId={chartId} onClose={close} onRestart={start}
+                onConsentLost={(msg) => { setToken(null); setNotice(msg); setStep("age"); }} />
+            )}
           </div>
         </div>
       )}
@@ -107,7 +110,7 @@ function Consent({ onAccept }: { onAccept: () => Promise<void> }) {
   ];
   return (
     <div>
-      <div class="step">Step 1 of 2</div>
+      <div class="step">Step 1 of 3</div>
       <h2>How should we size you?</h2>
       <p>In this release SmartFit sizes you from your height, weight and fit preference.</p>
       {opts.map(([title, sub, on]) => (
@@ -194,9 +197,9 @@ function Profile({ api, token, onSaved, onConsentLost }: {
 
   return (
     <form onSubmit={submit} noValidate>
-      <div class="step">Step 2 of 2</div>
+      <div class="step">Step 2 of 3</div>
       <h2>A little about you</h2>
-      <p>Used only to estimate your size.</p>
+      <p>Used only to estimate your measurements and size.</p>
       <div class="seg" role="group" aria-label="Units">
         <button type="button" class={metric ? "on" : ""} onClick={() => setMetric(true)}>cm · kg</button>
         <button type="button" class={!metric ? "on" : ""} onClick={() => setMetric(false)}>ft-in · lb</button>
@@ -221,20 +224,88 @@ function Profile({ api, token, onSaved, onConsentLost }: {
       <label class="f">How do you like your clothes to fit?</label>
       <Chips items={FITS} value={fit} onPick={setFit} />
       {error && <div class="alert" role="alert">{error}</div>}
-      <button class="btn primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save my fit profile"}</button>
+      <button class="btn primary" type="submit" disabled={busy}>{busy ? "Saving…" : "Find my size"}</button>
       <div class="note">🔒<span>Stored only for this session. Nothing is linked to your name.</span></div>
     </form>
   );
 }
 
-function Done({ sessionId, onClose }: { sessionId: string | null; onClose: () => void }) {
+const FIT_LABEL = { SLIM: "Slim fit", REGULAR: "Regular fit", LOOSE: "Loose fit" } as const;
+
+/** PID5 size result (BM-02): recommended size, confidence badge, plain reason and the estimated measurements. */
+function Result({ api, token, sessionId, chartId, onClose, onRestart, onConsentLost }: {
+  api: Api; token: string; sessionId: string; chartId?: string;
+  onClose: () => void; onRestart: () => void; onConsentLost: (msg: string) => void;
+}) {
+  const [rec, setRec] = useState<Recommendation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    api.recommend({ consent_token: token, session_id: sessionId, ...(chartId ? { chart_id: chartId } : {}) })
+      .then((r) => live && setRec(r))
+      .catch((err) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 401) onConsentLost("Your session has expired. Please start again from the 18+ check.");
+        else setError(err instanceof ApiError ? err.message : "Could not reach SmartFit. Please try again.");
+      });
+    return () => { live = false; };
+  }, [attempt]);
+
+  if (error) {
+    return (
+      <div role="alert">
+        <h2>We couldn’t get your size</h2>
+        <div class="alert">{error}</div>
+        <button class="btn primary" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+        <button class="btn secondary" onClick={onClose}>Back to the product</button>
+      </div>
+    );
+  }
+  if (!rec) {
+    return (
+      <div role="status" aria-live="polite">
+        <div class="step">Step 3 of 3</div>
+        <h2>Finding your size…</h2>
+        <div class="spin" aria-hidden="true" />
+        <p>Estimating your measurements and comparing them with this brand’s size chart.</p>
+      </div>
+    );
+  }
+
+  const m = rec.measurements;
+  const tiles: [string, number][] = [["Chest", m.chest_cm], ["Waist", m.waist_cm], ["Hip", m.hip_cm], ["Shoulder", m.shoulder_cm]];
   return (
-    <div role="status">
-      <div class="ok">✓</div>
-      <h2>Your fit profile is saved</h2>
-      <p>Thanks! Your size recommendation for this item will appear here once body-measurement sizing goes live.</p>
-      {sessionId && <div class="mono">Session {sessionId.slice(0, 8)}</div>}
-      <button class="btn primary" onClick={onClose}>Back to the product</button>
+    <div role="status" aria-live="polite">
+      <div class="step">Step 3 of 3</div>
+      <h2>Here’s your fit</h2>
+      {rec.size ? (
+        <div class="result">
+          <div class="size" aria-label={`Recommended size ${rec.size}`}>{rec.size}</div>
+          <div class="why">
+            <b>Recommended size</b>
+            <div class="pills">
+              <span class={`pill ${(rec.confidence_level ?? "").toLowerCase()}`}>{rec.confidence_level} confidence · {rec.confidence}%</span>
+              <span class="pill">{FIT_LABEL[rec.fit_preference]}</span>
+            </div>
+            <p>{rec.reason}</p>
+            {rec.alternative_note && <p class="alt">{rec.alternative_note}</p>}
+          </div>
+        </div>
+      ) : (
+        <div class="note">📏<span>{rec.reason}</span></div>
+      )}
+      <div class="mhead">Your estimated measurements</div>
+      <div class="tiles">
+        {tiles.map(([label, v]) => (
+          <div class="tile"><span>{label}</span><b>{v.toFixed(1)}</b><em>cm</em></div>
+        ))}
+      </div>
+      <p class="small">Estimated from your height, weight, age range and body type. Accurate to about ±{rec.typical_error_cm} cm.</p>
+      <button class="btn primary" onClick={onClose}>{rec.size ? `Back to the product · size ${rec.size}` : "Back to the product"}</button>
+      <button class="btn secondary" onClick={onRestart}>Start over</button>
     </div>
   );
 }
