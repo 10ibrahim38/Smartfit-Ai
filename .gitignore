@@ -10,6 +10,9 @@ dist/
 out/
 .env
 apps/api/static/widget.js
+apps/api/static/widget-camera.js
+apps/api/static/vendor/
+apps/widget/.cache/
 apps/api/static/dashboard/
 services/measurement/data/
 vite.config.ts.timestamp-*

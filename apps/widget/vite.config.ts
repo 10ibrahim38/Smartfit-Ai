@@ -8,6 +8,6 @@ export default defineConfig({
     emptyOutDir: false,
     lib: { entry: "src/main.tsx", name: "SmartFit", formats: ["iife"], fileName: () => "widget.js" },
     minify: "esbuild",
-    target: "es2019",
+    target: "es2020", // import() loads widget-camera.js only when the shopper picks the camera or upload
   },
 });

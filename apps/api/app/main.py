@@ -1,4 +1,5 @@
-"""SmartFit AI — FastAPI application (Sprint 1)."""
+"""SmartFit AI — FastAPI application."""
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -38,6 +39,35 @@ def widget_js():
         raise HTTPException(404, "widget.js has not been built yet (run `npm run build` in apps/widget).")
     return FileResponse(path, media_type="application/javascript",
                         headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
+
+
+@app.get("/widget-camera.js", include_in_schema=False)
+def widget_camera_js():
+    """WG-04: pose engine, imported by widget.js only when a shopper chooses the camera or photo upload."""
+    path = STATIC / "widget-camera.js"
+    if not path.is_file():
+        raise HTTPException(404, "widget-camera.js has not been built yet (run `npm run build` in apps/widget).")
+    return FileResponse(path, media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
+
+
+# WG-04: MediaPipe runtime and pose model, served by us (not a third-party CDN). The version is in the path,
+# so browsers may cache them for a year. Only these three files can be fetched.
+MEDIAPIPE_FILES = {
+    "vision_wasm_internal.js": "application/javascript",
+    "vision_wasm_internal.wasm": "application/wasm",
+    "pose_landmarker_lite.task": "application/octet-stream",
+}
+
+
+@app.get("/vendor/mediapipe/{version}/{name}", include_in_schema=False)
+def mediapipe_file(version: str, name: str):
+    path = STATIC / "vendor" / "mediapipe" / version / name
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or name not in MEDIAPIPE_FILES or not path.is_file():
+        raise HTTPException(404, "Not found.")
+    return FileResponse(path, media_type=MEDIAPIPE_FILES[name], headers={
+        "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin"})
 
 
 if (STATIC / "demo").is_dir():
