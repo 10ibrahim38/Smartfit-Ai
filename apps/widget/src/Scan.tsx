@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Assessment, Engine, View } from "./camera/engine";
+import { useT, type Strings } from "./i18n";
 
 export type Photos = { front: Blob; side?: Blob };
 type Phase = "intro" | "live" | "review" | "next" | "problem";
@@ -26,17 +27,13 @@ function loadEngine(base: string): Promise<Engine> {
 
 const cameraSupported = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
-function cameraProblem(err: unknown): string {
+function cameraProblem(t: Strings, err: unknown): string {
   const name = (err as { name?: string })?.name ?? "";
-  if (!window.isSecureContext) return "The camera only works on secure (https) pages. You can upload a photo instead.";
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return "Camera access was blocked. To use it, allow the camera for this site in your browser’s settings (the camera or lock icon next to the address), then try again — or upload a photo instead.";
-  }
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "We couldn’t find a camera on this device. You can upload a photo instead.";
-  if (name === "NotReadableError" || name === "AbortError") {
-    return "Your camera couldn’t start. It may be in use by another app or browser tab (for example Zoom, Teams or the Camera app) — close it and try again, or upload a photo instead.";
-  }
-  return "We couldn’t start the camera. You can try again or upload a photo instead.";
+  if (!window.isSecureContext) return t.camInsecure;
+  if (name === "NotAllowedError" || name === "SecurityError") return t.camBlocked;
+  if (name === "NotFoundError" || name === "OverconstrainedError") return t.camNotFound;
+  if (name === "NotReadableError" || name === "AbortError") return t.camBusy;
+  return t.camFailed;
 }
 
 // Infrared sensors used for face sign-in (e.g. "HP IR Camera") are listed as cameras but can't stream normal video.
@@ -82,6 +79,7 @@ const toJpeg = (c: HTMLCanvasElement) =>
   new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("capture failed"))), "image/jpeg", 0.9));
 
 export function Scan({ base, mode, step, onDone, onSkip }: Props) {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("intro");
   const [source, setSource] = useState<"camera" | "upload">(mode);
   const [view, setView] = useState<View>("front");
@@ -118,7 +116,7 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
 
   async function startCamera(deviceId = cameraId) {
     setProblem(null);
-    if (!window.isSecureContext || !cameraSupported()) { setProblem(cameraProblem(null)); setPhase("problem"); return; }
+    if (!window.isSecureContext || !cameraSupported()) { setProblem(cameraProblem(t, null)); setPhase("problem"); return; }
     stopCamera();
     try {
       stream.current = await openCamera(deviceId);
@@ -130,7 +128,7 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       setStreamNo((n) => n + 1);
       setPhase("live");
     } catch (err) {
-      setProblem(cameraProblem(err));
+      setProblem(cameraProblem(t, err));
       setPhase("problem");
     }
   }
@@ -181,8 +179,8 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
     input.value = "";
     if (!f) return;
     setProblem(null);
-    if (!f.type.startsWith("image/")) return setProblem("Please choose a photo (JPEG, PNG or HEIC).");
-    if (f.size > MAX_UPLOAD_MB * 1024 * 1024) return setProblem(`That photo is larger than ${MAX_UPLOAD_MB} MB. Please choose a smaller one.`);
+    if (!f.type.startsWith("image/")) return setProblem(t.notImage);
+    if (f.size > MAX_UPLOAD_MB * 1024 * 1024) return setProblem(t.tooLarge(MAX_UPLOAD_MB));
     setBusy(true);
     const url = URL.createObjectURL(f);
     try {
@@ -192,14 +190,13 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       const canvas = toCanvas(img, img.naturalWidth, img.naturalHeight);
       if (engine.current) {
         const a = await engine.current.assessImage(canvas, view);
-        const issue = a.ok ? null : a.message;
-        if (issue) { setProblem(`We can’t use this photo. ${issue}`); return; }
+        if (!a.ok) { setProblem(t.cantUse(t.photo[a.code])); return; }
       }
       const blob = await toJpeg(canvas);
       setShot({ blob, url: URL.createObjectURL(blob), view });
       setPhase("review");
     } catch {
-      setProblem("We couldn’t open that photo. Please try a JPEG or PNG.");
+      setProblem(t.cantOpen);
     } finally {
       URL.revokeObjectURL(url);
       setBusy(false);
@@ -215,45 +212,45 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
   }
 
   const pick = <input ref={file} type="file" accept="image/*" hidden onChange={onFile} />;
-  const loadingNote = engineState === "loading" && <p class="small">Loading pose guidance…</p>;
+  const loadingNote = engineState === "loading" && <p class="small">{t.loadingGuidance}</p>;
   const failedNote = engineState === "failed" &&
-    <div class="alert">Pose guidance couldn’t load on this device. You can still upload a photo, but we can’t check it first.</div>;
+    <div class="alert">{t.guidanceFailed}</div>;
 
   if (phase === "live") {
     const c = check;
     return (
-      <div class="live" role="dialog" aria-label="Camera scan">
+      <div class="live" role="dialog" aria-label={t.cameraScan}>
         <div class="cam">
           <video ref={video} playsInline muted class={mirror ? "mirror" : ""} />
           <div class="ctop">
-            <button class="cbtn" aria-label="Stop camera" onClick={() => { stopCamera(); setPhase("intro"); }}>✕</button>
-            <span class="cpill"><i />{view === "front" ? "Front view" : "Side view"} · Live</span>
-            {cameraCount > 1 ? <button class="cbtn" aria-label="Switch camera" onClick={nextCamera}>⟲</button> : <span class="cbtn-space" />}
+            <button class="cbtn" aria-label={t.stopCamera} onClick={() => { stopCamera(); setPhase("intro"); }}>✕</button>
+            <span class="cpill"><i />{t.liveView(view === "front")}</span>
+            {cameraCount > 1 ? <button class="cbtn" aria-label={t.switchCamera} onClick={nextCamera}>⟲</button> : <span class="cbtn-space" />}
           </div>
           <div class={`bubble ${c?.ok ? "good" : ""}`} aria-live="polite">
             {c?.ok && <span class="tick">✓</span>}
-            {engineState === "failed" ? "Pose guidance unavailable — use Upload" : c?.message ?? "Getting ready…"}
+            {engineState === "failed" ? t.guidanceUnavailable : c ? t.live[c.code] : t.gettingReady}
           </div>
           <div class="frame" aria-hidden="true" />
           {count !== null && <div class="count" aria-live="assertive">{count}</div>}
           <div class="cbottom">
             <div class="checks">
-              <span class={c?.onePerson ? "on" : ""}>{c?.onePerson ? "✓" : "•"} One person</span>
-              <span class={c?.fullBody ? "on" : ""}>{c?.fullBody ? "✓" : "•"} Full body</span>
-              <span class={c?.goodLight ? "on" : ""}>{c?.goodLight ? "✓" : "•"} Good light</span>
+              <span class={c?.onePerson ? "on" : ""}>{c?.onePerson ? "✓" : "•"} {t.onePerson}</span>
+              <span class={c?.fullBody ? "on" : ""}>{c?.fullBody ? "✓" : "•"} {t.fullBody}</span>
+              <span class={c?.goodLight ? "on" : ""}>{c?.goodLight ? "✓" : "•"} {t.goodLight}</span>
             </div>
             <div class="controls">
-              <button class="up" onClick={() => { stopCamera(); setSource("upload"); setPhase("intro"); }}><span>⇪</span>Upload</button>
-              <button class="shutter" aria-label="Take photo" disabled={!c?.ok} onClick={capture} />
+              <button class="up" onClick={() => { stopCamera(); setSource("upload"); setPhase("intro"); }}><span>⇪</span>{t.upload}</button>
+              <button class="shutter" aria-label={t.takePhoto} disabled={!c?.ok} onClick={capture} />
               <div class="viewpick">
-                <div class="vseg" role="group" aria-label="View">
-                  <button class={view === "front" ? "on" : ""} onClick={() => setView("front")}>Front</button>
-                  <button class={view === "side" ? "on" : ""} onClick={() => setView("side")}>Side</button>
+                <div class="vseg" role="group" aria-label={t.view}>
+                  <button class={view === "front" ? "on" : ""} onClick={() => setView("front")}>{t.front}</button>
+                  <button class={view === "side" ? "on" : ""} onClick={() => setView("side")}>{t.side}</button>
                 </div>
-                <small>Side optional</small>
+                <small>{t.sideOptional}</small>
               </div>
             </div>
-            <p class="lock">🔒 On-device pose guidance · video never leaves your device</p>
+            <p class="lock">🔒 {t.lockNote}</p>
           </div>
         </div>
       </div>
@@ -264,11 +261,11 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
     return (
       <div>
         <div class="step">{step}</div>
-        <h2>{shot.view === "front" ? "Your front photo" : "Your side photo"}</h2>
-        <img class="shot" src={shot.url} alt={`Captured ${shot.view} photo`} />
-        <p class="small">This photo is sent once to measure you and is never stored.</p>
-        <button class="btn primary" onClick={acceptPhoto}>Use this photo</button>
-        <button class="btn secondary" onClick={() => { setShot(null); if (source === "camera") startCamera(); else setPhase("intro"); }}>Retake</button>
+        <h2>{t.photoTitle(shot.view === "front")}</h2>
+        <img class="shot" src={shot.url} alt={t.photoAlt(shot.view === "front")} />
+        <p class="small">{t.sentOnce}</p>
+        <button class="btn primary" onClick={acceptPhoto}>{t.usePhoto}</button>
+        <button class="btn secondary" onClick={() => { setShot(null); if (source === "camera") startCamera(); else setPhase("intro"); }}>{t.retake}</button>
       </div>
     );
   }
@@ -278,21 +275,16 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       <div>
         <div class="step">{step}</div>
         <div class="ok" aria-hidden="true">✓</div>
-        <h2>Front photo ready</h2>
-        <p>A side photo can help us measure your depth more accurately. It’s optional.</p>
-        <button class="btn primary" onClick={() => onDone(photos as Photos)}>Continue</button>
-        <button class="btn secondary" onClick={() => (source === "camera" ? startCamera() : setPhase("intro"))}>Add a side photo</button>
+        <h2>{t.frontReady}</h2>
+        <p>{t.sideHelps}</p>
+        <button class="btn primary" onClick={() => onDone(photos as Photos)}>{t.continue}</button>
+        <button class="btn secondary" onClick={() => (source === "camera" ? startCamera() : setPhase("intro"))}>{t.addSide}</button>
       </div>
     );
   }
 
   const tips = (
-    <ul class="tips">
-      <li>Stand 2–3 m back so your whole body fits, head to feet.</li>
-      <li>Wear fitted clothes and hold your arms slightly away from your body.</li>
-      <li>Use good, even light — not in front of a bright window.</li>
-      <li>Only you in the frame.</li>
-    </ul>
+    <ul class="tips">{t.tips.map((tip) => <li>{tip}</li>)}</ul>
   );
 
   return (
@@ -301,39 +293,39 @@ export function Scan({ base, mode, step, onDone, onSkip }: Props) {
       <div class="step">{step}</div>
       {phase === "problem" && problem ? (
         <>
-          <h2>Camera unavailable</h2>
+          <h2>{t.cameraUnavailable}</h2>
           <div class="alert" role="alert">{problem}</div>
-          <button class="btn primary" onClick={() => file.current?.click()}>Upload a photo instead</button>
-          {cameraSupported() && window.isSecureContext && <button class="btn secondary" onClick={() => startCamera()}>Try the camera again</button>}
+          <button class="btn primary" onClick={() => file.current?.click()}>{t.uploadInstead}</button>
+          {cameraSupported() && window.isSecureContext && <button class="btn secondary" onClick={() => startCamera()}>{t.tryCameraAgain}</button>}
         </>
       ) : source === "camera" ? (
         <>
-          <h2>{view === "front" ? "Let’s scan you" : "Now a side photo"}</h2>
-          <p>Prop your phone or laptop up, step back and we’ll guide you. The photo is taken automatically after a 3-second countdown.</p>
+          <h2>{t.scanTitle(view === "front")}</h2>
+          <p>{t.scanIntro}</p>
           {tips}
           {loadingNote}{failedNote}
-          <button class="btn primary" onClick={() => startCamera()}>Start camera</button>
-          <button class="btn secondary" onClick={() => setSource("upload")}>Upload a photo instead</button>
+          <button class="btn primary" onClick={() => startCamera()}>{t.startCamera}</button>
+          <button class="btn secondary" onClick={() => setSource("upload")}>{t.uploadInstead}</button>
         </>
       ) : (
         <>
-          <h2>{view === "front" ? "Upload a full-body photo" : "Upload a side photo"}</h2>
-          <p>{view === "front" ? "A recent photo, facing the camera, head to feet." : "Standing sideways, head to feet."}</p>
+          <h2>{t.uploadTitle(view === "front")}</h2>
+          <p>{t.uploadIntro(view === "front")}</p>
           {tips}
           {problem && <div class="alert" role="alert">{problem}</div>}
           {loadingNote}{failedNote}
           <button class="btn primary" disabled={busy || engineState === "loading"} onClick={() => file.current?.click()}>
-            {busy ? "Checking your photo…" : "Choose a photo"}
+            {busy ? t.checkingPhoto : t.choosePhoto}
           </button>
-          {cameraSupported() && <button class="btn secondary" onClick={() => setSource("camera")}>Use the camera instead</button>}
+          {cameraSupported() && <button class="btn secondary" onClick={() => setSource("camera")}>{t.useCamera}</button>}
         </>
       )}
       {photos.front ? (
-        <button class="linkbtn" onClick={() => { stopCamera(); onDone(photos as Photos); }}>Continue without a side photo</button>
+        <button class="linkbtn" onClick={() => { stopCamera(); onDone(photos as Photos); }}>{t.withoutSide}</button>
       ) : (
-        <button class="linkbtn" onClick={() => { stopCamera(); onSkip(); }}>Skip — size me without a photo</button>
+        <button class="linkbtn" onClick={() => { stopCamera(); onSkip(); }}>{t.skipPhoto}</button>
       )}
-      <div class="note">🔒<span>Live video stays on your device. Photos are used once to measure you and are never stored.</span></div>
+      <div class="note">🔒<span>{t.photoPrivacy}</span></div>
     </div>
   );
 }

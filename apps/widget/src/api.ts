@@ -6,12 +6,14 @@ export class ApiError extends Error {
   }
 }
 
-export function createApi(base: string, key: string) {
+/** lang() is read on every call, so errors come back in the language the shopper has chosen (WG-05). */
+export function createApi(base: string, key: string, lang: () => string = () => "en") {
   const url = (path: string) => `${base}/v1/widget/${path}?key=${encodeURIComponent(key)}`;
   async function call<T>(path: string, body?: unknown): Promise<T> {
-    const res = await fetch(url(path), body === undefined ? {} : body instanceof FormData
-      ? { method: "POST", body } // the browser sets the multipart Content-Type
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const headers: Record<string, string> = { "Accept-Language": lang() };
+    const res = await fetch(url(path), body === undefined ? { headers } : body instanceof FormData
+      ? { method: "POST", headers, body } // the browser sets the multipart Content-Type
+      : { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "Request failed.",
@@ -52,5 +54,8 @@ export type Recommendation = {
   method: "no_photo_model" | "photo_front" | "photo_front_side" | "profile_fallback";
   photo_used?: boolean;
   photo_note?: string | null; // why the photo couldn't be used
+  /** WG-05: the server's sentences in English and Urdu, so the shopper can switch language without a new request. */
+  texts?: Record<"en" | "ur", ResultWords>;
 };
+export type ResultWords = { reason: string; alternative_note: string | null; photo_note?: string | null };
 export type Api = ReturnType<typeof createApi>;

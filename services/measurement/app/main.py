@@ -96,6 +96,8 @@ MAX_PHOTO_BYTES = 5 * 1024 * 1024
 class MeasureOut(EstimateOut):
     photo_used: bool = Field(description="False when the photo couldn't be used and the profile estimate is returned")
     photo_note: Optional[str] = Field(default=None, description="Why the photo wasn't used (safe to show shoppers)")
+    photo_note_code: Optional[str] = Field(default=None, description="The note as a code, for translation: "
+                                           "front:<problem>, side:<problem> or disagree")
     photo_ms: int = Field(description="Time spent measuring the photos")
 
 
@@ -128,4 +130,5 @@ async def measure(height_cm: Annotated[float, Form(ge=120, le=220)], weight_kg: 
         expected_error_cm=(estimator.photo_expected_error_cm(r.method == "photo_front_side") if used
                            else estimator.expected_error_cm()),
         outside_training_range=estimator.outside_training_range(height_cm, weight_kg),
-        photo_used=used, photo_note=r.note, photo_ms=round((time.perf_counter() - start) * 1000))
+        photo_used=used, photo_note=r.note, photo_note_code=r.note_code,
+        photo_ms=round((time.perf_counter() - start) * 1000))

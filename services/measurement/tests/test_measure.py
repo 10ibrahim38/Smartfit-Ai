@@ -18,7 +18,7 @@ def test_unreadable_photo_falls_back():
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["method"] == "profile_fallback" and body["photo_used"] is False
-    assert body["photo_note"] and body["measurements"]["chest_cm"] > 0
+    assert body["photo_note"] and body["photo_note_code"].startswith("front:") and body["measurements"]["chest_cm"] > 0
 
 
 def test_photo_without_person_falls_back():
@@ -26,7 +26,7 @@ def test_photo_without_person_falls_back():
         blank = jpeg(np.full((800, 600, 3), 200, np.uint8))
         r = c.post("/v1/measure", data=PROFILE, files={"front": ("f.jpg", blank, "image/jpeg")})
     assert r.json()["method"] == "profile_fallback"
-    assert "person" in r.json()["photo_note"]
+    assert "person" in r.json()["photo_note"] and r.json()["photo_note_code"] == "front:no_person"
 
 
 def test_large_photo_is_refused():

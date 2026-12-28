@@ -3,11 +3,13 @@ import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import config, measurement_client
+from . import config, i18n, measurement_client
 from .cors import WidgetCORSMiddleware
 from .ratelimit import RateLimitMiddleware
 from .routers import merchant, recommendation, size_charts, team, widget
@@ -24,6 +26,17 @@ app = FastAPI(title="SmartFit AI API", version="0.2.0", lifespan=lifespan)
 # Added first, so it runs inside the CORS middleware and 429 responses still carry CORS headers.
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(WidgetCORSMiddleware)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def widget_errors_in_shopper_language(request: Request, exc: StarletteHTTPException):
+    """WG-05: errors on /v1/widget/* come back in Urdu when the widget asks for it."""
+    if (request.url.path.startswith("/v1/widget/") and isinstance(exc.detail, str)
+            and i18n.lang_of(request.headers.get("accept-language")) == "ur"):
+        exc = StarletteHTTPException(exc.status_code, i18n.error_ur(exc.detail), exc.headers)
+    return await http_exception_handler(request, exc)
+
+
 app.include_router(merchant.router)
 app.include_router(size_charts.router)
 app.include_router(team.router)

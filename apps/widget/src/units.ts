@@ -5,16 +5,18 @@ export const WEIGHT_KG = { min: 35, max: 200 };
 export const ftInToCm = (ft: number, inch: number) => (ft * 12 + inch) * 2.54;
 export const lbToKg = (lb: number) => lb * 0.45359237;
 
-/** Returns an error message, or null when the value is inside the agreed range. */
-export function heightError(cm: number | null): string | null {
-  if (cm === null || Number.isNaN(cm)) return "Enter your height.";
-  if (cm < HEIGHT_CM.min || cm > HEIGHT_CM.max) return `Height must be between ${HEIGHT_CM.min} and ${HEIGHT_CM.max} cm.`;
+/** "missing" or "range" (shown in the shopper's language, WG-05), or null when the value is inside the agreed range. */
+export type FieldError = "missing" | "range" | null;
+
+export function heightError(cm: number | null): FieldError {
+  if (cm === null || Number.isNaN(cm)) return "missing";
+  if (cm < HEIGHT_CM.min || cm > HEIGHT_CM.max) return "range";
   return null;
 }
 
-export function weightError(kg: number | null): string | null {
-  if (kg === null || Number.isNaN(kg)) return "Enter your weight.";
-  if (kg < WEIGHT_KG.min || kg > WEIGHT_KG.max) return `Weight must be between ${WEIGHT_KG.min} and ${WEIGHT_KG.max} kg (78–440 lb).`;
+export function weightError(kg: number | null): FieldError {
+  if (kg === null || Number.isNaN(kg)) return "missing";
+  if (kg < WEIGHT_KG.min || kg > WEIGHT_KG.max) return "range";
   return null;
 }
 
