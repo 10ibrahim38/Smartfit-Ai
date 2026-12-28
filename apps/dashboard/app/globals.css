@@ -11,6 +11,8 @@ a { color:inherit; }
 .btn:disabled { opacity:.5; cursor:not-allowed; }
 .btn.full { width:100%; padding:14px; font-size:15px; }
 .btn.link { border:0; background:none; padding:0; color:var(--err); font-weight:500; }
+.btn.link.quiet { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+.forgot { display:flex; justify-content:flex-end; margin-top:8px; font-size:13px; }
 .input, select.input { width:100%; padding:12px 13px; border:1px solid var(--line); border-radius:10px; font:15px inherit; font-family:inherit; background:#fff; color:var(--ink); outline:0; }
 .input:focus { border-color:var(--ink); }
 .input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:14px; }
