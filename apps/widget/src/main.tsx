@@ -1,13 +1,14 @@
 /**
  * SmartFit storefront widget — WG-01 (loader), WG-02 (18+ gate and consent), WG-03 (fit profile), WG-04 (camera scan).
+ * NFR-05: if the store is busy (429), the button waits for Retry-After and tries once more.
  * Embedded with: <script async src="https://<service>/widget.js" data-key="pk_test_…"></script>
  */
 import { render } from "preact";
-import { createApi } from "./api";
+import { ApiError, createApi } from "./api";
 import { CSS } from "./styles";
 import { Widget } from "./Widget";
 
-function boot(script: HTMLScriptElement | null) {
+function boot(script: HTMLScriptElement | null, retried = false) {
   const key = script?.dataset.key ?? "";
   const base = script?.src ? new URL(script.src).origin : location.origin;
   const api = createApi(base, key);
@@ -29,6 +30,10 @@ function boot(script: HTMLScriptElement | null) {
     render(<Widget api={api} base={base} storeName={cfg.store_name} policyVersion={cfg.policy_version} floating={!slot}
       chartId={script?.dataset.chart || undefined} />, mount);
   }).catch((err) => {
+    if (err instanceof ApiError && err.status === 429 && !retried) {
+      setTimeout(() => boot(script, true), Math.min(err.retryAfter || 5, 60) * 1000);
+      return;
+    }
     console.warn("[SmartFit] widget not loaded:", err?.message ?? err);
   });
 }

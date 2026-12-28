@@ -1,6 +1,7 @@
 /** Calls to the public widget API. Every call carries the publishable key; the browser adds the Origin header. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** retryAfter: seconds to wait, sent with 429 Too Many Requests (NFR-05). */
+  constructor(public status: number, message: string, public retryAfter = 0) {
     super(message);
   }
 }
@@ -12,7 +13,10 @@ export function createApi(base: string, key: string) {
       ? { method: "POST", body } // the browser sets the multipart Content-Type
       : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "Request failed.");
+    if (!res.ok) {
+      throw new ApiError(res.status, typeof data.detail === "string" ? data.detail : "Request failed.",
+        Number(res.headers.get("Retry-After")) || 0);
+    }
     return data as T;
   }
   return {

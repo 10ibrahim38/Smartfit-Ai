@@ -57,6 +57,14 @@ gcloud run deploy smartfit-ai --source . --region $REGION --allow-unauthenticate
   The container runs `alembic upgrade head` on start, so the tables are created automatically.
 - At the end it prints the **Service URL**.
 
+### Rate limits (NFR-05, optional settings)
+
+Widget endpoints are limited per IP address and per publishable key, per minute. Defaults (per IP / per key):
+config 60/1200, consent and sessions 20/600, recommendation 20/600, photo recommendation 10/120; 30 failed key
+attempts per IP. Change them without a code change, e.g. add to `--set-env-vars`:
+`RATE_LIMITS=photo=10/120,config=60/1200` (only the groups you list change). `RATE_LIMIT_ENABLED=0` turns limiting
+off. `TRUSTED_PROXY_HOPS` (default 1) is how many proxies add to `X-Forwarded-For`; 1 is right for Cloud Run.
+
 ## 3. Allow the URL in Firebase
 
 Firebase console → *Authentication → Settings → Authorized domains → Add domain* → paste the Service URL host
@@ -91,6 +99,7 @@ Environment variables and the Cloud SQL connection are kept between deploys.
 | Sign-in shows `auth/unauthorized-domain` | Do step 3 |
 | Sign-in always says invalid sign-in after login | `FIREBASE_PROJECT_ID` must equal the Firebase project ID |
 | Demo store shows no Try It On button | The Service URL is not in Allowed domains, or the key in `?key=` is wrong |
+| Shoppers see "Too many tries in a short time" | A rate limit was reached. Check the logs for many requests from one IP; raise `RATE_LIMITS` if real traffic needs it |
 
 Logs: `gcloud run services logs read smartfit-ai --region $REGION --limit 50`
 

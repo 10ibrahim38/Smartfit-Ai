@@ -34,5 +34,6 @@ class WidgetCORSMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         if allowed:
             response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Expose-Headers"] = "Retry-After"  # NFR-05: the widget reads it on 429
             response.headers["Vary"] = "Origin"
         return response

@@ -187,3 +187,12 @@ class SizeRecommendation(SQLModel, table=True):
     method: str = Field(max_length=40)
     model_version: str = Field(max_length=60)
     created_at: datetime = Field(default_factory=now)
+
+
+class RateLimitCounter(SQLModel, table=True):
+    """NFR-05: requests counted per bucket (e.g. "ip:photo:203.0.113.5" or "key:photo:pk_test_1a2b3c4d") per
+    one-minute window. Rows older than a few minutes are deleted; nothing here identifies a shopper by name."""
+    __tablename__ = "rate_limit_counters"
+    bucket: str = Field(primary_key=True, max_length=120)
+    window_start: datetime = Field(primary_key=True)
+    count: int = 0
