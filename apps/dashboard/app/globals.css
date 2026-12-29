@@ -48,8 +48,7 @@ tr.dim td { color:var(--muted); }
 @media (min-width: 960px) { .auth-side { display:flex; } }
 .auth-side q { font-size:38px; line-height:1.15; quotes:"“" "”"; }
 .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; }
-.logo i { width:26px; height:26px; border-radius:7px; background:var(--ink); display:inline-flex; align-items:center; justify-content:center; }
-.logo i::after { content:""; width:8px; height:8px; border-radius:50%; background:#5fd08f; }
+.logo svg { flex:none; }
 .tabs { display:flex; gap:4px; background:var(--soft); padding:4px; border-radius:12px; margin:28px 0 8px; }
 .tabs button { flex:1; border:0; background:none; padding:10px; border-radius:9px; font:600 14px inherit; font-family:inherit; color:var(--muted); cursor:pointer; }
 .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.1); }

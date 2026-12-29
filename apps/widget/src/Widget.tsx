@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import type { Api, KidsRecommendation, Recommendation } from "./api";
 import { ApiError } from "./api";
 import { LangContext, ltr, saveLang, STRINGS, useT, type Lang, type Strings } from "./i18n";
+import { Mark } from "./Mark";
 import { clearVisit, loadVisit, saveVisit } from "./visit";
 import { Scan, type Photos } from "./Scan";
 import { ftInToCm, heightError, HEIGHT_CM, kidAge, kidHeightError, KID_HEIGHT_CM, lbToKg, toApi, weightError, WEIGHT_KG } from "./units";
@@ -86,7 +87,7 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
     <LangContext.Provider value={{ t, lang }}>
       <div class={floating ? "floating" : ""} dir={dir} lang={lang}>
         <button class="launch" onClick={launch} aria-haspopup="dialog">
-          <span class="dot" />{known?.size ? <>{t.launchSize("")}<bdi dir="ltr">{known.size}</bdi></> : t.launch}
+          <Mark />{known?.size ? <>{t.launchSize("")}<bdi dir="ltr">{known.size}</bdi></> : t.launch}
         </button>
       </div>
       {open && (
@@ -94,7 +95,7 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
           <div class="sheet" role="dialog" aria-modal="true" aria-label="SmartFit" dir={dir} lang={lang}>
             <div class="grab" />
             <div class="top">
-              <div class="brand"><span class="dot" /><bdi>SmartFit</bdi> <small>{t.forStore(storeName)}</small></div>
+              <div class="brand"><Mark tile /><bdi>SmartFit</bdi> <small>{t.forStore(storeName)}</small></div>
               <div class="tools">
                 {/* WG-05: the button names the other language, in that language */}
                 <button class="lang" onClick={switchLang} aria-label={t.langSwitch} lang={lang === "en" ? "ur" : "en"}>

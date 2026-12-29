@@ -4,6 +4,7 @@
  * AM-06: a merchandiser sees only Size charts; owner-only pages send them there.
  */
 import { createContext, useContext, useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api, ApiError, homeFor, type Me } from "@/lib/api";
 import { signOut, watchUser } from "@/lib/auth";
 
@@ -39,7 +40,7 @@ export default function Shell({ active, children }: { active: Page; children: Re
     <MerchantCtx.Provider value={merchant}>
       <div className="shell">
         <aside className="side">
-          <div className="logo" style={{ padding: "4px 6px" }}><i />SmartFit</div>
+          <Logo style={{ padding: "4px 6px" }} />
           <div className="storebox">
             <div className="avatar">{initials(merchant.business_name)}</div>
             <div style={{ minWidth: 0 }}>
