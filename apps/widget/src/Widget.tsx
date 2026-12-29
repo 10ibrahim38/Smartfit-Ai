@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Api, KidsRecommendation, Recommendation } from "./api";
 import { ApiError } from "./api";
 import { LangContext, ltr, saveLang, STRINGS, useT, type Lang, type Strings } from "./i18n";
@@ -69,6 +69,10 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
     return () => { live = false; };
   }, []);
 
+  // Each step starts at its heading, also when the button that led there was at the bottom of a long step.
+  const sheet = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (sheet.current) sheet.current.scrollTop = 0; }, [step]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -92,7 +96,7 @@ export function Widget({ api, base, storeKey, storeName, policyVersion, floating
       </div>
       {open && (
         <div class="overlay" onClick={(e) => e.target === e.currentTarget && close()}>
-          <div class="sheet" role="dialog" aria-modal="true" aria-label="SmartFit" dir={dir} lang={lang}>
+          <div class="sheet" ref={sheet} role="dialog" aria-modal="true" aria-label="SmartFit" dir={dir} lang={lang}>
             <div class="grab" />
             <div class="top">
               <div class="brand"><Mark tile /><bdi>SmartFit</bdi> <small>{t.forStore(storeName)}</small></div>
