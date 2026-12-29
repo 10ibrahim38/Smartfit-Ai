@@ -20,10 +20,18 @@ def _verify_with_firebase(token: str) -> FirebaseUser:
     global _firebase_ready
     import firebase_admin
     from firebase_admin import auth as fb_auth
+    from firebase_admin import credentials
+    from google.auth.credentials import AnonymousCredentials
+
+    class NoCredentials(credentials.Base):
+        """ID tokens are checked with Google's public keys, so no service account is needed on any host."""
+
+        def get_credential(self):
+            return AnonymousCredentials()
 
     if not _firebase_ready:
         if not firebase_admin._apps:
-            firebase_admin.initialize_app(options={"projectId": config.FIREBASE_PROJECT_ID})
+            firebase_admin.initialize_app(NoCredentials(), {"projectId": config.FIREBASE_PROJECT_ID})
         _firebase_ready = True
     try:
         decoded = fb_auth.verify_id_token(token)
