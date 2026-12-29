@@ -96,10 +96,21 @@ def mediapipe_file(version: str, name: str):
         "Cross-Origin-Resource-Policy": "cross-origin"})
 
 
+class Pages(StaticFiles):
+    """Browsers check for a newer copy on every visit, so an update shows at once (unchanged files answer 304).
+    Next.js puts a content hash in the file names under _next/static, so those can be kept for a year."""
+
+    def file_response(self, full_path, *args, **kwargs):
+        response = super().file_response(full_path, *args, **kwargs)
+        hashed = "_next/static/" in Path(full_path).as_posix()
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return response
+
+
 if (STATIC / "demo").is_dir():
-    app.mount("/demo", StaticFiles(directory=STATIC / "demo", html=True), name="demo")
+    app.mount("/demo", Pages(directory=STATIC / "demo", html=True), name="demo")
 if (STATIC / "dashboard").is_dir():
-    app.mount("/", StaticFiles(directory=STATIC / "dashboard", html=True), name="dashboard")
+    app.mount("/", Pages(directory=STATIC / "dashboard", html=True), name="dashboard")
 else:
     @app.get("/", include_in_schema=False)
     def root():

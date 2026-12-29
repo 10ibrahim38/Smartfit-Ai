@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>Linen Relaxed Shirt · Noor &amp; Thread (SmartFit demo store)</title>
 <style>
   :root { --ink:#1b1a18; --muted:#6b665f; --line:#e4e0d9; --bg:#faf8f4; }
@@ -13,19 +14,22 @@
   header { display:flex; justify-content:center; padding:18px 16px; border-bottom:1px solid var(--line); letter-spacing:.3em; font-size:15px; }
   main { max-width:1040px; margin:0 auto; padding:28px 16px 60px; display:grid; grid-template-columns:1fr; gap:28px; }
   @media (min-width: 820px) { main { grid-template-columns:1.1fr 1fr; gap:48px; } }
-  .photo { background:#ebe7e0; border-radius:4px; aspect-ratio:4/5; display:flex; align-items:center; justify-content:center; }
+  .photo { background:#ebe7e0; border-radius:4px; aspect-ratio:4/5; overflow:hidden; }
+  .photo img { display:block; width:100%; height:100%; object-fit:cover; }
   h1 { font-weight:400; font-size:34px; margin:4px 0 8px; }
   .price { font:600 17px system-ui, sans-serif; margin-bottom:20px; }
   .label { font:600 13px system-ui, sans-serif; margin:18px 0 8px; display:flex; justify-content:space-between; align-items:center; }
   .sizes { display:flex; gap:8px; flex-wrap:wrap; }
-  .sizes button { width:52px; height:42px; border:1px solid var(--line); background:#fff; font:500 14px system-ui, sans-serif; border-radius:4px; cursor:pointer; }
+  .sizes button { flex:1 1 44px; max-width:52px; height:42px; padding:0; border:1px solid var(--line); background:#fff; font:500 14px system-ui, sans-serif; border-radius:4px; cursor:pointer; }
   .add { margin-top:22px; width:100%; padding:16px; background:var(--ink); color:#fff; border:0; font:600 15px system-ui, sans-serif; letter-spacing:.04em; cursor:pointer; border-radius:4px; }
   .desc { font:15px/1.6 system-ui, sans-serif; color:var(--muted); margin-top:22px; }
   .more { max-width:1040px; margin:0 auto; padding:0 16px 48px; font:14px system-ui, sans-serif; }
   .more h2 { font:600 13px system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 12px; }
-  .more nav { display:flex; gap:12px; flex-wrap:wrap; }
-  .more a { color:var(--ink); border:1px solid var(--line); background:#fff; padding:10px 14px; border-radius:4px; text-decoration:none; }
-  .more a[aria-current] { border-color:var(--ink); font-weight:600; }
+  .more nav { display:flex; gap:20px; flex-wrap:wrap; }
+  .more a { width:calc(50% - 10px); max-width:170px; color:var(--ink); text-decoration:none; line-height:1.5; }
+  .more img { display:block; width:100%; height:auto; aspect-ratio:4/5; object-fit:cover; border-radius:4px; background:#ebe7e0; margin-bottom:8px; }
+  .more a:hover b, .more a[aria-current] b { text-decoration:underline; text-underline-offset:3px; }
+  .more b { display:block; font-weight:600; }
   .err { font:14px system-ui, sans-serif; background:#fdecea; color:#7a1c16; padding:10px 12px; border-radius:6px; margin-top:14px; display:none; }
 </style>
 </head>
@@ -33,18 +37,13 @@
 <div class="banner">SmartFit demo store — a sample product page that embeds the widget with <code>&lt;script src="/widget.js" data-key="…"&gt;</code></div>
 <header>NOOR &amp; THREAD</header>
 <main>
-  <div class="photo" aria-hidden="true">
-    <svg width="58%" viewBox="0 0 200 220" fill="none" stroke="#9b958c" stroke-width="3" stroke-linejoin="round">
-      <path d="M70 20 L40 32 L8 78 L34 96 L48 76 L48 206 L152 206 L152 76 L166 96 L192 78 L160 32 L130 20 Q100 44 70 20 Z" fill="#fbfaf7"/>
-      <path d="M70 20 Q100 52 130 20"/><path d="M100 40 L100 206" stroke-dasharray="2 10"/>
-    </svg>
-  </div>
+  <div class="photo"><img id="photo" width="1200" height="1500" alt=""></div>
   <section>
     <div id="cat" style="font:13px system-ui, sans-serif;color:var(--muted)">Women · Shirts</div>
     <h1 id="name">Linen Relaxed Shirt</h1>
     <div class="price" id="price">PKR 6,490</div>
     <div class="label"><span>Size</span><span data-smartfit-button></span></div>
-    <div class="sizes"><button>XS</button><button>S</button><button>M</button><button>L</button><button>XL</button></div>
+    <div class="sizes"><button>XS</button><button>S</button><button>M</button><button>L</button><button>XL</button><button>XXL</button></div>
     <button class="add">ADD TO CART</button>
     <div class="err" id="err"></div>
     <p class="desc"><span id="desc">Breathable washed linen with a relaxed fit and dropped shoulders.</span> Not sure about your size? Use <b>Try It On</b> to find your size.</p>
@@ -62,8 +61,10 @@
     var q = new URLSearchParams(location.search);
     var products = {
       shirt: { name: "Linen Relaxed Shirt", cat: "Women · Shirts", price: "PKR 6,490",
+               photo: "linen-shirt.jpg", alt: "Sage green linen shirt with rolled sleeves, worn with white trousers",
                desc: "Breathable washed linen with a relaxed fit and dropped shoulders." },
       kurta: { name: "Lawn Straight Kurta", cat: "Women · Kurtas", price: "PKR 4,990",
+               photo: "lawn-kurta.jpg", alt: "Ivory lawn kurta with a blue and terracotta block print, worn with ivory trousers",
                desc: "Printed cotton lawn in a straight, roomy cut with side slits." }
     };
     var id = products[q.get("product")] ? q.get("product") : "shirt", p = products[id];
@@ -72,10 +73,16 @@
     document.getElementById("cat").textContent = p.cat;
     document.getElementById("price").textContent = p.price;
     document.getElementById("desc").textContent = p.desc;
+    document.getElementById("photo").src = p.photo;
+    document.getElementById("photo").alt = p.alt;
     var nav = document.getElementById("more");
     Object.keys(products).forEach(function (k) {
       var link = new URLSearchParams(location.search); link.set("product", k); link.delete("chart");
-      var a = document.createElement("a"); a.href = "?" + link.toString(); a.textContent = products[k].name;
+      var a = document.createElement("a"), img = document.createElement("img"), b = document.createElement("b");
+      a.href = "?" + link.toString();
+      img.src = products[k].photo; img.alt = ""; img.width = 1200; img.height = 1500; img.loading = "lazy";
+      b.textContent = products[k].name;
+      a.append(img, b, products[k].price);
       if (k === id) a.setAttribute("aria-current", "page");
       nav.appendChild(a);
     });

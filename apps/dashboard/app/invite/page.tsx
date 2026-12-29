@@ -5,6 +5,7 @@
  * and joins as a Merchandiser.
  */
 import { useCallback, useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api, ApiError, type Me } from "@/lib/api";
 import { authMessage, createAccount, emailVerified, publicConfig, sendVerification, signIn, signOut, watchUser, type SessionUser } from "@/lib/auth";
 
@@ -132,7 +133,7 @@ export default function InvitePage() {
   return (
     <div className="auth">
       <div className="auth-form">
-        <div className="logo"><i />SmartFit</div>
+        <Logo />
         <h1 className="serif" style={{ fontSize: 36, margin: "18px 0 6px" }}>
           {preview && preview.status === "pending" ? `Join ${preview.store_name}` : "Store invite"}
         </h1>

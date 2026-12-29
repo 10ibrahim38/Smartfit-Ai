@@ -1,0 +1,52 @@
+# SmartFit AI on one AWS EC2 server. Settings come from .env next to this file (created by setup.sh, never committed).
+# Only Caddy (HTTPS) is reachable from the internet; the app, database and measurement service stay private.
+name: smartfit
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_HOST: ${SITE_HOST:?}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+
+  app:
+    build: ../..
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://smartfit:${DB_PASSWORD:?}@db:5432/smartfit
+      AUTH_MODE: firebase
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+      FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}
+      FIREBASE_APP_ID: ${FIREBASE_APP_ID:-}
+      MEASUREMENT_URL: http://measurement:8080
+      TRUSTED_PROXY_HOPS: "1" # Caddy
+    depends_on:
+      db:
+        condition: service_healthy
+
+  measurement:
+    build: ../../services/measurement
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smartfit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: smartfit
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartfit"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  pgdata:
+  caddy_data:

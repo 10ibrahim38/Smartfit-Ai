@@ -1,6 +1,7 @@
 "use client";
 /** PID7 — Merchant sign-in and account creation (AM-01, decision table DT1) and password reset (AM-05). */
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/Logo";
 import { api, ApiError, homeFor, type Me } from "@/lib/api";
 import { authMessage, createAccount, publicConfig, resetPassword, signIn, signOut, watchUser } from "@/lib/auth";
 
@@ -101,7 +102,7 @@ export default function SignInPage() {
   return (
     <div className="auth">
       <div className="auth-form">
-        <div className="logo"><i />SmartFit</div>
+        <Logo />
         {(mode === "signin" || mode === "create") && (
           <div className="tabs" role="tablist">
             <button className={mode === "signin" ? "on" : ""} onClick={() => go("signin")}>Sign in</button>

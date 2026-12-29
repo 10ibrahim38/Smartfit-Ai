@@ -8,7 +8,7 @@ export const CSS = `
 .launch { display:inline-flex; align-items:center; gap:8px; padding:12px 20px; border-radius:999px; border:0;
   background:var(--ink); color:#fff; font:600 15px/1 inherit; font-family:inherit; cursor:pointer; box-shadow:0 6px 20px rgba(0,0,0,.18); }
 .launch:hover { background:#000; }
-.launch .dot { width:8px; height:8px; border-radius:50%; background:#5fd08f; }
+.mark { flex:none; width:18px; height:18px; }
 .floating { position:fixed; right:20px; bottom:20px; z-index:2147483000; }
 .overlay { position:fixed; inset:0; z-index:2147483001; background:rgba(20,18,16,.45); display:flex; align-items:flex-end; justify-content:center; }
 @media (min-width: 640px) { .overlay { align-items:center; } .sheet { border-radius:20px !important; } }
@@ -16,7 +16,7 @@ export const CSS = `
 .grab { width:40px; height:4px; border-radius:4px; background:var(--line); margin:0 auto 12px; }
 .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
 .brand { display:flex; align-items:center; gap:8px; font-weight:700; }
-.brand .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); }
+.brand .mark { width:24px; height:24px; }
 .brand small { font-weight:400; color:var(--muted); font-size:13px; }
 .x { border:0; background:none; font-size:22px; line-height:1; cursor:pointer; color:var(--muted); padding:4px 6px; border-radius:8px; }
 .x:hover { background:var(--soft); }
